@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gulo 3D Viewer</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <header class="top">
+    <img class="logo" src="assets/logo.png" alt="Gulo 3D Viewer">
+    <nav class="tools">
+      <button id="btnFloor" class="tool on"><img src="assets/floor.png" alt=""><span>Floor<br>On/Off</span></button>
+      <button id="btnViews" class="tool"><img src="assets/views.png" alt=""><span>Views</span></button>
+      <button id="btnGallery" class="tool hidden"><img src="assets/gallery.png" alt=""><span>Gallery</span></button>
+      <button id="btnMeasure" class="tool"><img src="assets/measure.png" alt=""><span>Measure</span></button>
+      <button id="btnInfo" class="tool"><img src="assets/info.png" alt=""><span>Info</span></button>
+      <button id="btnFull" class="tool"><img src="assets/full.png" alt=""><span>Full<br>Screen</span></button>
+    </nav>
+  </header>
+
+  <section id="info" class="panel hidden">
+    <button class="close" id="infoClose" aria-label="Close">&times;</button>
+    <h1 id="infoTitle"></h1>
+    <p id="infoDesc"></p>
+    <dl>
+      <dt>Author</dt><dd id="infoAuthor"></dd>
+      <dt>Builders Info</dt><dd id="infoBuilders"></dd>
+      <dt>Size</dt><dd id="infoSize"></dd>
+    </dl>
+  </section>
+
+  <div id="measureHint" class="pill hidden">Tap two points on the model</div>
+  <div id="measureLabel" class="tag hidden"></div>
+
+  <footer id="saved" class="saved hidden">
+    <div class="savedTitle"><span>Saved Views</span></div>
+    <div id="savedList" class="savedList"></div>
+  </footer>
+
+  <div id="status" class="status">Loading model…</div>
+
+  <!-- Gallery: photo carousel (design: Gulo_Assets/UI/10.png) -->
+  <section id="gallery" class="gallery hidden">
+    <button id="galBack" class="glassBtn galBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button>
+    <div id="galStage" class="galStage"></div>
+    <button id="galPrev" class="glassBtn round galPrev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button id="galNext" class="glassBtn round galNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    <div id="galDots" class="galDots"></div>
+    <div class="galHint">Double-tap a photo to open it</div>
+  </section>
+
+  <!-- Full-screen photo (design: Gulo_Assets/UI/11.png) -->
+  <section id="photo" class="photo hidden">
+    <div id="photoBg" class="photoBg"></div>
+    <img id="photoImg" class="photoImg" alt="">
+    <button id="photoBack" class="glassBtn photoBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button>
+    <div class="photoActions">
+      <button id="photoDownload" class="glassBtn" aria-label="Download"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg></button>
+      <button id="photoShare" class="glassBtn" aria-label="Share"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
+    </div>
+    <div id="shareBar" class="shareBar">
+      <i class="handle"></i>
+      <button data-net="wa" aria-label="WhatsApp"><img src="assets/sh_wa.png" alt=""></button>
+      <button data-net="ig" aria-label="Instagram"><img src="assets/sh_ig.png" alt=""></button>
+      <button data-net="fb" aria-label="Facebook"><img src="assets/sh_fb.png" alt=""></button>
+      <button data-net="tg" aria-label="Telegram"><img src="assets/sh_tg.png" alt=""></button>
+      <button data-net="x" aria-label="X"><img src="assets/sh_x.png" alt=""></button>
+      <button data-net="more" aria-label="More"><img src="assets/sh_more.png" alt=""></button>
+    </div>
+    <div id="photoToast" class="pill photoToast hidden"></div>
+  </section>
+
+  <!-- Home: choose viewing mode (design: Gulo_Assets/UI/8.png mobile, 9.png desktop) -->
+  <section id="home" class="home">
+    <picture class="hero">
+      <source media="(min-aspect-ratio: 1/1)" srcset="assets/hero_d.jpg">
+      <img src="assets/hero_m.jpg" alt="Gulo 3D Viewer – Interactive 3D Model Viewer">
+    </picture>
+    <div class="homeBody">
+      <h2 class="rule"><span>Choose Viewing Mode</span></h2>
+      <div class="modes">
+        <button class="mode" data-mode="desktop">
+          <svg viewBox="0 0 64 56" aria-hidden="true"><rect x="3" y="3" width="58" height="38" rx="5" fill="none" stroke="#fff" stroke-width="4"/><path d="M26 41v8M38 41v8M18 51h28" stroke="#fff" stroke-width="4" stroke-linecap="round"/><text x="32" y="30" text-anchor="middle" font-size="20" font-weight="800" fill="#fff" font-family="Arial">G</text><path d="M34 13h7l-2 4h-7z" fill="#ff7a12"/></svg>
+          <span class="txt"><b>Desktop Version</b><small>Best for large screen with full features</small></span>
+          <i class="radio"></i>
+        </button>
+        <button class="mode" data-mode="mobile">
+          <svg viewBox="0 0 64 56" aria-hidden="true"><rect x="17" y="2" width="30" height="52" rx="6" fill="none" stroke="#fff" stroke-width="4"/><text x="32" y="35" text-anchor="middle" font-size="18" font-weight="800" fill="#fff" font-family="Arial">G</text><path d="M33 19h6l-2 4h-6z" fill="#ff7a12"/></svg>
+          <span class="txt"><b>Mobile Version</b><small>Optimized for phones and tablets</small></span>
+          <i class="radio"></i>
+        </button>
+      </div>
+      <button id="launch" class="launch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z" fill="#fff"/></svg>Launch Viewer</button>
+      <div class="contact">
+        <div class="need">
+          <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="24" cy="18" r="9"/><path d="M13 18a11 11 0 0 1 22 0M12 18v5h3v-6M36 18v5h-3v-6M33 23c0 3-3 5-7 5"/><path d="M8 45c0-8 7-13 16-13s16 5 16 13z"/></svg>
+          <span><b>Need a custom 3D Viewer like this?</b><small>Contact us for design &amp; setup.</small></span>
+        </div>
+        <div class="card">
+          <span class="who"><b>E.Gulothungan B.E.</b><small>Cell: 9159893653</small></span>
+          <a class="call" href="tel:+919159893653"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>Call Now</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="home.js"></script>
+  <script src="gallery.js"></script>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>
