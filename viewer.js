@@ -16,7 +16,13 @@ const base = `m/${id}/`;
 // ---------- Renderer / scene ----------
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Phones: cap the pixel ratio lower (fill-rate is the main cause of lag/heat on mobile GPUs)
+const COARSE = window.matchMedia('(pointer: coarse)').matches;
+const BASE_PR = Math.min(window.devicePixelRatio || 1, COARSE ? 1.5 : 2);
+renderer.setPixelRatio(BASE_PR);
+// Render on demand: only draw when something changed (no constant 60 fps drain)
+let dirty = true;
+const invalidate = () => { dirty = true; };
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -34,6 +40,7 @@ let camera = persp;
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
+controls.addEventListener('change', invalidate);
 
 // ---------- Floor grid (fades out radially, like the app) ----------
 const grid = new THREE.Mesh(
@@ -57,14 +64,27 @@ let model = null, bounds = new THREE.Box3(), radius = 1;
 let tween = null;
 let activeView = -1;
 
+// The view FOV applies to the SHORTER screen side, so the model keeps the same comfortable size
+// when the phone rotates between portrait and landscape.
+let baseFov = 60;
+function applyFov() {
+  const a = window.innerWidth / window.innerHeight;
+  const half = THREE.MathUtils.degToRad(baseFov) / 2;
+  persp.fov = a < 1 ? Math.min(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) / a)), 110) : baseFov;
+  persp.updateProjectionMatrix();
+}
+
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   persp.aspect = w / h;
-  persp.updateProjectionMatrix();
+  applyFov();
   updateOrtho();
+  invalidate();
 }
 window.addEventListener('resize', resize);
+// Some phones report the new size a moment after rotating
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 
 function updateOrtho() {
   const d = ortho.position.distanceTo(controls.target) || 1;
@@ -83,6 +103,7 @@ function useCamera(isOrtho) {
   camera = next;
   controls.object = camera;
   updateOrtho();
+  invalidate();
 }
 
 // ---------- Views ----------
@@ -94,16 +115,51 @@ function niceStep(v) {
 function defaultView() {
   // Front-left 3/4 view, matching the app (yaw 210, pitch 15)
   const c = bounds.getCenter(new THREE.Vector3());
-  const vfov = THREE.MathUtils.degToRad(persp.fov);
-  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * persp.aspect);
-  const dist = radius / Math.sin(Math.min(vfov, hfov) / 2) * 1.05;
+  // FOV 60 always applies to the shorter screen side (applyFov), so the fit distance is orientation-independent
+  const dist = radius / Math.sin(THREE.MathUtils.degToRad(60) / 2) * 1.05;
   const dir = new THREE.Vector3(-0.483, 0.259, 0.837).normalize();
   return { position: c.clone().addScaledVector(dir, dist).toArray(), target: c.toArray(), fov: 60, ortho: false };
 }
 
+// Camera presets, same yaw/pitch as the app toolbar (GuloToolbar.ViewAngles)
+const PRESETS = [
+  ['Front', 180, 0], ['Back', 0, 0], ['Left', 270, 0], ['Right', 90, 0],
+  ['Top', 180, 89.5], ['Bottom', 180, -89.5], ['Isometric', 135, 35.264], ['Perspective', 210, 15],
+];
+
+function presetView(i) {
+  const [name, yaw, pitch] = PRESETS[i];
+  const y = THREE.MathUtils.degToRad(yaw), p = THREE.MathUtils.degToRad(pitch);
+  const dir = new THREE.Vector3(Math.cos(p) * Math.sin(y), Math.sin(p), -Math.cos(p) * Math.cos(y)).normalize();
+  const v = defaultView();
+  const c = new THREE.Vector3().fromArray(v.target);
+  const dist = new THREE.Vector3().fromArray(v.position).distanceTo(c);
+  // Isometric is orthographic, Perspective is perspective, the rest keep the current projection
+  const isOrtho = name === 'Isometric' ? true : name === 'Perspective' ? false : camera === ortho;
+  return { position: c.clone().addScaledVector(dir, dist).toArray(), target: v.target, fov: 60, ortho: isOrtho };
+}
+
+function buildViewMenu() {
+  const menu = $('viewMenu');
+  PRESETS.forEach(([name], i) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.addEventListener('click', () => {
+      goTo(presetView(i));
+      setActive(-1);
+      $('viewLabel').textContent = name;
+      menu.classList.add('hidden');
+    });
+    menu.appendChild(b);
+  });
+  $('viewBtn').addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('hidden'); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.viewPick')) menu.classList.add('hidden'); });
+}
+buildViewMenu();
+
 function goTo(v, animate = true) {
-  persp.fov = v.fov || 60;
-  persp.updateProjectionMatrix();
+  baseFov = v.fov || 60;
+  applyFov();
   useCamera(!!v.ortho);
   const toPos = new THREE.Vector3().fromArray(v.position);
   const toTarget = new THREE.Vector3().fromArray(v.target);
@@ -116,6 +172,7 @@ function goTo(v, animate = true) {
 
 function stepTween(dt) {
   if (!tween) return;
+  invalidate();
   tween.t = Math.min(1, tween.t + dt / 0.6);
   const k = 1 - Math.pow(1 - tween.t, 3);
   camera.position.lerpVectors(tween.fromPos, tween.toPos, k);
@@ -165,9 +222,10 @@ async function load() {
   const views = Array.isArray(data.views) ? data.views : [];
   buildSaved(views);
   resize();
-  if (views.length) { goTo(views[0], false); setActive(0); }
+  if (views.length) { goTo(views[0], false); setActive(0); $('viewLabel').textContent = views[0].name || 'View 1'; }
   else goTo(defaultView(), false);
   status.classList.add('hidden');
+  invalidate();
 }
 
 function fillInfo(d) {
@@ -185,7 +243,7 @@ function buildSaved(views) {
     b.className = 'view';
     if (v.thumb) { const img = document.createElement('img'); img.src = base + v.thumb; img.alt = ''; b.appendChild(img); }
     const s = document.createElement('span'); s.textContent = v.name || `View ${i + 1}`; b.appendChild(s);
-    b.addEventListener('click', () => { goTo(v); setActive(i); });
+    b.addEventListener('click', () => { goTo(v); setActive(i); $('viewLabel').textContent = v.name || `View ${i + 1}`; });
     list.appendChild(b);
   });
   $('saved').classList.toggle('hidden', views.length === 0);
@@ -202,6 +260,12 @@ function setActive(i) {
 $('btnFloor').addEventListener('click', (e) => {
   grid.visible = !grid.visible;
   e.currentTarget.classList.toggle('on', grid.visible);
+  invalidate();
+});
+$('btnOptions').addEventListener('click', (e) => {
+  const open = $('tools').classList.toggle('open');
+  e.currentTarget.classList.toggle('on', open);
+  e.currentTarget.setAttribute('aria-expanded', open);
 });
 $('btnViews').addEventListener('click', (e) => {
   if (!Number(e.currentTarget.dataset.count)) return;
@@ -241,6 +305,7 @@ function clearMeasure() {
   if (measure.line) scene.remove(measure.line);
   measure.line = null;
   $('measureLabel').classList.add('hidden');
+  invalidate();
 }
 
 canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
@@ -258,6 +323,7 @@ canvas.addEventListener('pointerup', (e) => {
   m.position.copy(hit.point);
   scene.add(m);
   measure.markers.push(m);
+  invalidate();
   if (measure.points.length === 2) {
     measure.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(measure.points), lineMat);
     measure.line.renderOrder = 10;
@@ -291,11 +357,102 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   stepTween(dt);
-  controls.update();
+  controls.update(); // fires 'change' (→ invalidate) while moving or damping
+  if (!dirty) return;
+  dirty = false;
   if (camera.isOrthographicCamera) updateOrtho();
   updateMeasureVisuals();
   renderer.render(scene, camera);
 });
+
+// ---------- Snapshot ----------
+const logoImg = new Image();
+logoImg.src = 'assets/logo.png';
+let shotUrl = null, shotBlob = null;
+
+function shotName() {
+  const t = ($('infoTitle').textContent || 'Gulo').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') || 'Gulo';
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  return `${t}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+}
+
+async function snapshot() {
+  if (!model) return;
+  const btn = $('btnShot');
+  btn.disabled = true;
+  try {
+    const w = window.innerWidth, h = window.innerHeight;
+    // Render once at high resolution (long side ≈ 2400 px), then restore
+    const pr = Math.min(2400 / Math.max(w, h), 3);
+    renderer.setPixelRatio(pr);
+    renderer.setSize(w, h, false);
+    updateMeasureVisuals();
+    renderer.render(scene, camera);
+    const out = document.createElement('canvas');
+    out.width = canvas.width; out.height = canvas.height;
+    const g = out.getContext('2d');
+    const bg = g.createRadialGradient(out.width / 2, out.height * .45, 0, out.width / 2, out.height * .45, Math.max(out.width, out.height) * .75);
+    bg.addColorStop(0, '#2b3650'); bg.addColorStop(.5, '#121b2d'); bg.addColorStop(1, '#050b15');
+    g.fillStyle = bg; g.fillRect(0, 0, out.width, out.height);
+    g.drawImage(canvas, 0, 0); // same task as render(), so the WebGL buffer is still valid
+    renderer.setPixelRatio(BASE_PR);
+    renderer.setSize(w, h, false);
+    invalidate();
+
+    // Watermark: Gulo logo bottom-left
+    try { await logoImg.decode(); } catch { /* logo missing: skip */ }
+    if (logoImg.naturalWidth) {
+      const lh = Math.round(out.height * 0.055), lw = lh * logoImg.naturalWidth / logoImg.naturalHeight, m = Math.round(lh * 0.5);
+      g.globalAlpha = 0.9;
+      g.drawImage(logoImg, m, out.height - lh - m, lw, lh);
+      g.globalAlpha = 1;
+    }
+    shotBlob = await new Promise((res) => out.toBlob(res, 'image/png'));
+    if (!shotBlob) throw new Error('capture failed');
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = URL.createObjectURL(shotBlob);
+    const flash = $('shotFlash');
+    flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    $('shotImg').src = shotUrl;
+    $('shot').classList.remove('hidden');
+  } catch (e) {
+    console.warn('[Gulo] Snapshot failed', e);
+    renderer.setPixelRatio(BASE_PR);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    invalidate();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function saveShot() {
+  if (!shotUrl) return;
+  const a = document.createElement('a');
+  a.href = shotUrl; a.download = shotName();
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function shareShot() {
+  if (!shotBlob) return;
+  const file = new File([shotBlob], shotName(), { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: document.title }); } catch { /* cancelled */ }
+  } else saveShot();
+}
+
+function closeShot() {
+  $('shot').classList.add('hidden');
+  $('shotImg').removeAttribute('src');
+  if (shotUrl) URL.revokeObjectURL(shotUrl);
+  shotUrl = null; shotBlob = null;
+}
+
+$('btnShot').addEventListener('click', snapshot);
+$('shotSave').addEventListener('click', saveShot);
+$('shotShare').addEventListener('click', shareShot);
+$('shotClose').addEventListener('click', closeShot);
+$('shot').addEventListener('click', (e) => { if (e.target.id === 'shot') closeShot(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('shot').classList.contains('hidden')) closeShot(); });
 
 resize();
 load();
