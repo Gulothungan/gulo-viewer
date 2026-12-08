@@ -1,0 +1,14 @@
+{
+    "title": "",
+    "description": "",
+    "author": "",
+    "builders": "",
+    "model": "model.glb",
+    "views": [],
+    "gallery": [
+        "gallery/0.jpg",
+        "gallery/1.jpg",
+        "gallery/2.jpg",
+        "gallery/3.jpg"
+    ]
+}
