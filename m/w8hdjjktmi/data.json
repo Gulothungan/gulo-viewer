@@ -1,0 +1,45 @@
+{
+    "title": "lord ganesh",
+    "description": "design by gulo",
+    "author": "Ganesha god",
+    "builders": "THAIBUILDERS",
+    "model": "model.glb",
+    "views": [
+        {
+            "name": "View 01",
+            "position": [
+                -0.006525584962219,
+                1.4170644283294678,
+                8.790687561035156
+            ],
+            "target": [
+                0.00015479326248168945,
+                -0.000023066997528076172,
+                -0.008403271436691284
+            ],
+            "fov": 60.0,
+            "ortho": false,
+            "thumb": "views/0.png"
+        },
+        {
+            "name": "View 02",
+            "position": [
+                2.7426884174346924,
+                0.03990897536277771,
+                1.814733624458313
+            ],
+            "target": [
+                0.11264032870531082,
+                -0.061306752264499664,
+                -0.15067897737026215
+            ],
+            "fov": 60.0,
+            "ortho": false,
+            "thumb": "views/1.png"
+        }
+    ],
+    "gallery": [
+        "gallery/0.jpg",
+        "gallery/1.jpg"
+    ]
+}
