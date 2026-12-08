@@ -19,15 +19,23 @@
 
   <header class="top">
     <img class="logo" src="assets/logo.png" alt="Gulo 3D Viewer">
-    <nav class="tools">
+    <nav id="tools" class="tools">
+      <button id="btnOptions" class="tool optBtn" aria-expanded="false"><img src="assets/options.png" alt=""><span>Options</span></button>
       <button id="btnFloor" class="tool on"><img src="assets/floor.png" alt=""><span>Floor<br>On/Off</span></button>
       <button id="btnViews" class="tool"><img src="assets/views.png" alt=""><span>Views</span></button>
       <button id="btnGallery" class="tool hidden"><img src="assets/gallery.png" alt=""><span>Gallery</span></button>
       <button id="btnMeasure" class="tool"><img src="assets/measure.png" alt=""><span>Measure</span></button>
+      <button id="btnShot" class="tool"><img src="assets/snapshot.png" alt=""><span>Snapshot</span></button>
       <button id="btnInfo" class="tool"><img src="assets/info.png" alt=""><span>Info</span></button>
       <button id="btnFull" class="tool"><img src="assets/full.png" alt=""><span>Full<br>Screen</span></button>
     </nav>
   </header>
+
+  <!-- Camera view presets (same list as the app toolbar) -->
+  <div class="viewPick">
+    <button id="viewBtn" class="viewBtn" aria-haspopup="true"><span id="viewLabel">Perspective</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div id="viewMenu" class="viewMenu hidden"></div>
+  </div>
 
   <section id="info" class="panel hidden">
     <button class="close" id="infoClose" aria-label="Close">&times;</button>
@@ -41,6 +49,7 @@
   </section>
 
   <div id="measureHint" class="pill hidden">Tap two points on the model</div>
+  <div id="rotateHint" class="pill rotatePill hidden">📱 Turn on Auto-rotate &amp; Full Screen for the best view</div>
   <div id="measureLabel" class="tag hidden"></div>
 
   <footer id="saved" class="saved hidden">
@@ -49,6 +58,19 @@
   </footer>
 
   <div id="status" class="status">Loading model…</div>
+
+  <!-- Snapshot: capture flash + preview with Download / Share -->
+  <div id="shotFlash" class="shotFlash"></div>
+  <section id="shot" class="shot hidden" role="dialog" aria-label="Snapshot">
+    <div class="shotCard">
+      <img id="shotImg" class="shotImg" alt="Snapshot">
+      <div class="shotBar">
+        <button id="shotSave" class="shotBtn primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></svg>Download</button>
+        <button id="shotShare" class="shotBtn"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></svg>Share</button>
+        <button id="shotClose" class="shotBtn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </section>
 
   <!-- Gallery: photo carousel (design: Gulo_Assets/UI/10.png) -->
   <section id="gallery" class="gallery hidden">
@@ -101,6 +123,7 @@
           <i class="radio"></i>
         </button>
       </div>
+      <p id="rotateTip" class="rotateTip hidden">📱 Turn on <b>Auto-rotate</b> &amp; <b>Full Screen</b> for the best view.</p>
       <button id="launch" class="launch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z" fill="#fff"/></svg>Launch Viewer</button>
       <div class="contact">
         <div class="need">
