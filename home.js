@@ -8,6 +8,7 @@
   function select(m) {
     mode = m;
     modes.forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+    document.getElementById('rotateTip').classList.toggle('hidden', m !== 'mobile');
   }
   modes.forEach(b => b.addEventListener('click', () => select(b.dataset.mode)));
   select(mode);
@@ -16,5 +17,10 @@
     document.body.classList.add('mode-' + mode);
     home.classList.add('hidden');
     window.dispatchEvent(new Event('resize'));
+    if (mode === 'mobile') {
+      const hint = document.getElementById('rotateHint');
+      hint.classList.remove('hidden');
+      setTimeout(() => hint.classList.add('hidden'), 4500);
+    }
   });
 })();
