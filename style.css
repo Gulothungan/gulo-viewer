@@ -312,9 +312,14 @@ html, body {
 .mode-mobile .pill.rotatePill { white-space: normal; }
 
 /* Direct mobile link: Back / Exit and the closed screen */
-.navPair { position: fixed; left: 12px; top: calc(env(safe-area-inset-top) + 112px); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
-.navBtn { width: 44px; height: 44px; border-radius: 14px; }
-.navBtn svg { width: 22px; }
+.navPair { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 12px);
+  gap: 14px; z-index: 40; }
+body.isFull .navPair { display: flex; }
+.navBtn { width: 34px; height: 34px; border-radius: 50%; opacity: .78; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.navBtn:hover, .navBtn:active { opacity: 1; }
+.navBtn svg { width: 16px; }
+body.isFull .top, body.isFull .viewPick, body.isFull .saved, body.isFull .panel,
+body.isFull #fullHint, body.isFull #rotateHint, body.isFull #measureHint, body.isFull #measureLabel { display: none !important; }
 #fullHint { z-index: 6; }
 .bye { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
   background: radial-gradient(ellipse at 50% 45%, #2b3650 0%, #121b2d 50%, #050b15 100%); text-align: center; padding: 24px; }
