@@ -322,3 +322,4 @@ html, body {
 .bye p { margin: 0; font-size: 17px; }
 .bye .launch { width: auto; padding: 0 28px; }
 .bye.hidden { display: none; }
+.infoCall { color: var(--accent); font-weight: 600; text-decoration: none; }
