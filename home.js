@@ -32,7 +32,7 @@
     setTimeout(() => { if (!document.hidden) $('bye').classList.remove('hidden'); }, 300);
   });
 
-  // Phone layout: the first touch goes full screen
+  // Phone layout: the first touch goes full screen (no hint on screen)
   function direct() {
     document.body.classList.add('mode-mobile', 'direct');
     window.dispatchEvent(new Event('resize'));
@@ -52,7 +52,7 @@
       setTimeout(() => { if (!inFull()) chrome(); }, 900);
     };
     if (canFull) {
-      $('fullHint').classList.remove('hidden');
+      // Browsers allow full screen only after a touch, so the first touch (any touch) turns it on, without a hint
       const first = (e) => {
         if (e.target.closest?.('#navPair, #fullHint')) return;      // these keep their own meaning
         document.removeEventListener('pointerup', first, true);
