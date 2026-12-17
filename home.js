@@ -11,21 +11,32 @@
   }
   const v = new URLSearchParams(location.search).get('v');
   const mobile = v === 'm' || (v !== 'd' && touchDevice());
-  if (mobile) direct();
-  else {
-    document.body.classList.add('mode-desktop');
-    window.dispatchEvent(new Event('resize'));
-  }
 
-  // Phone layout without the choice: the first touch goes full screen, Back and Exit stay on screen
+  const root = document.documentElement, $ = (id) => document.getElementById(id);
+  const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen) && document.fullscreenEnabled !== false;
+  const inFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const leave = () => { try { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); } catch (e) {} };
+
+  // Full screen (phone or computer) shows only the model and two tiny buttons at the bottom: Back and Exit
+  const sync = () => {
+    document.body.classList.toggle('isFull', !!inFull());
+    window.dispatchEvent(new Event('resize'));
+  };
+  document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('webkitfullscreenchange', sync);
+  $('navBack').addEventListener('click', (e) => { e.stopPropagation(); leave(); });
+  $('navExit').addEventListener('click', (e) => {
+    e.stopPropagation();
+    leave();
+    try { window.close(); } catch (err) {}      // works only for tabs opened by a script
+    setTimeout(() => { if (!document.hidden) $('bye').classList.remove('hidden'); }, 300);
+  });
+
+  // Phone layout: the first touch goes full screen
   function direct() {
     document.body.classList.add('mode-mobile', 'direct');
     window.dispatchEvent(new Event('resize'));
-    const root = document.documentElement, $ = (id) => document.getElementById(id);
     const android = /Android/i.test(navigator.userAgent);
-    const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen) && document.fullscreenEnabled !== false;
-    const inFull = () => document.fullscreenElement || document.webkitFullscreenElement;
-    const leave = () => { try { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); } catch (e) {} };
     // In-app browsers (WhatsApp, Instagram, Telegram...) often refuse full screen: offer Chrome instead
     const chrome = () => {
       if (!android) return;
@@ -40,7 +51,6 @@
       p?.catch?.(chrome);
       setTimeout(() => { if (!inFull()) chrome(); }, 900);
     };
-    $('navPair').classList.remove('hidden');
     if (canFull) {
       $('fullHint').classList.remove('hidden');
       const first = (e) => {
@@ -53,21 +63,15 @@
       document.addEventListener('pointerup', first, true);
       document.addEventListener('touchend', first, true);
     } else chrome();
-    const exit = () => {
-      if (inFull()) leave();
-      try { window.close(); } catch (e) {}       // works only for tabs opened by a script
-      setTimeout(() => { if (!document.hidden) $('bye').classList.remove('hidden'); }, 300);
-    };
-    $('navBack').addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (inFull()) leave();
-      else if (history.length > 1) history.back();
-      else exit();                              // opened from a message: nothing to go back to
-    });
-    $('navExit').addEventListener('click', (e) => { e.stopPropagation(); exit(); });
     $('byeOpen').addEventListener('click', () => {
       $('bye').classList.add('hidden');
       if (canFull) enter();
     });
+  }
+  if (mobile) direct();
+  else {
+    document.body.classList.add('mode-desktop');
+    window.dispatchEvent(new Event('resize'));
+    $('byeOpen').addEventListener('click', () => $('bye').classList.add('hidden'));
   }
 })();
