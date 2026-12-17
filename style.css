@@ -310,3 +310,15 @@ html, body {
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) { .shotImg { max-height: calc(100vh - 100px); } }
 @media (prefers-reduced-motion: reduce) { .shotCard, .mode-mobile .tools.open .tool, .shotFlash.go { animation: none; } }
 .mode-mobile .pill.rotatePill { white-space: normal; }
+
+/* Direct mobile link: Back / Exit and the closed screen */
+.navPair { position: fixed; left: 12px; top: calc(env(safe-area-inset-top) + 112px); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
+.navBtn { width: 44px; height: 44px; border-radius: 14px; }
+.navBtn svg { width: 22px; }
+#fullHint { z-index: 6; }
+.bye { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(ellipse at 50% 45%, #2b3650 0%, #121b2d 50%, #050b15 100%); text-align: center; padding: 24px; }
+.bye img { height: 64px; }
+.bye p { margin: 0; font-size: 17px; }
+.bye .launch { width: auto; padding: 0 28px; }
+.bye.hidden { display: none; }
