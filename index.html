@@ -31,6 +31,18 @@
     </nav>
   </header>
 
+  <!-- Direct mobile link (?v=m): Back and Exit, as the browser bar is hidden in full screen -->
+  <div id="navPair" class="navPair hidden">
+    <button id="navBack" class="glassBtn navBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 12H5m6-7-7 7 7 7"/></svg></button>
+    <button id="navExit" class="glassBtn navBtn" aria-label="Exit"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div id="fullHint" class="pill hidden">Tap anywhere for full screen</div>
+  <section id="bye" class="bye hidden">
+    <img src="assets/logo.png" alt="Gulo 3D Viewer">
+    <p>Viewer closed. You can close this tab.</p>
+    <button id="byeOpen" class="launch">Open again</button>
+  </section>
+
   <!-- Camera view presets (same list as the app toolbar) -->
   <div class="viewPick">
     <button id="viewBtn" class="viewBtn" aria-haspopup="true"><span id="viewLabel">Perspective</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
