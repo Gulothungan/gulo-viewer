@@ -1,0 +1,96 @@
+{
+ "title": "Portico Sit-out Design",
+ "description": "Sofa sit-out portico with entrance steps, SS handrail and evening lighting.",
+ "author": "E. Gulothungan B.E.",
+ "builders": "",
+ "model": "model.glb",
+ "views": [
+  {
+   "name": "Front",
+   "position": [
+    20.2,
+    2.7,
+    10.5
+   ],
+   "target": [
+    20.2,
+    2.2,
+    0
+   ],
+   "fov": 60,
+   "ortho": false,
+   "thumb": "views/0.png"
+  },
+  {
+   "name": "Portico",
+   "position": [
+    19.6,
+    2.4,
+    4.9
+   ],
+   "target": [
+    18.2,
+    1.7,
+    -1.3
+   ],
+   "fov": 52,
+   "ortho": false,
+   "thumb": "views/1.png"
+  },
+  {
+   "name": "Sit-out",
+   "position": [
+    19.5,
+    2.15,
+    -0.45
+   ],
+   "target": [
+    17.0,
+    1.05,
+    -2.2
+   ],
+   "fov": 60,
+   "ortho": false,
+   "thumb": "views/2.png"
+  },
+  {
+   "name": "Steps side",
+   "position": [
+    26.6,
+    3.6,
+    7.6
+   ],
+   "target": [
+    21.0,
+    2.0,
+    -0.4
+   ],
+   "fov": 52,
+   "ortho": false,
+   "thumb": "views/3.png"
+  },
+  {
+   "name": "Bird view",
+   "position": [
+    12.5,
+    8.5,
+    9.5
+   ],
+   "target": [
+    19.8,
+    2.0,
+    -3.0
+   ],
+   "fov": 55,
+   "ortho": false,
+   "thumb": "views/4.png"
+  }
+ ],
+ "gallery": [
+  "gallery/0.jpg",
+  "gallery/1.jpg",
+  "gallery/2.jpg",
+  "gallery/3.jpg",
+  "gallery/4.jpg"
+ ]
+}
