@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <title>Gulo 3D Viewer</title>
-  <link rel="stylesheet" href="style.css?v=w8">
+  <link rel="stylesheet" href="style.css?v=w9">
   <script type="importmap">
     {
       "imports": {
@@ -60,6 +60,11 @@
       <button id="walkSnd" class="viewBtn" aria-pressed="true" aria-label="Footstep sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button>
     </div>
     <div id="walkPad" class="walkPad" aria-label="Walk joystick"><i id="walkKnob"></i></div>
+    <canvas id="walkMap" class="walkMap hidden" role="img" aria-label="Small plan showing where you are"></canvas>
+    <div class="walkLight hidden" role="group" aria-label="Light">
+      <button id="walkDay" type="button" aria-pressed="true" aria-label="Morning light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M18.7 5.3l-1.5 1.5M6.8 17.2l-1.5 1.5"/></svg></button>
+      <button id="walkNight" type="button" aria-pressed="false" aria-label="Night light"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg></button>
+    </div>
     <i id="walkDot" class="walkDot hidden" aria-hidden="true"></i>
     <div id="walkAct" class="walkAct hidden"><span id="walkActName"></span><div><button id="walkActGo" type="button"></button><button id="walkActAlt" class="hidden" type="button">Turn</button></div></div>
     <div id="walkSwatches" class="walkSwatches hidden" role="group"></div>
@@ -134,8 +139,8 @@
   </section>
 
 
-  <script src="home.js?v=w8"></script>
-  <script src="gallery.js?v=w8"></script>
-  <script type="module" src="viewer.js?v=w8"></script>
+  <script src="home.js?v=w9"></script>
+  <script src="gallery.js?v=w9"></script>
+  <script type="module" src="viewer.js?v=w9"></script>
 </body>
 </html>

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createLens, createBody, createSteps } from './bodycam.js?v=6';
-import { createActs } from './act.js?v=3';
+import { createActs } from './act.js?v=4';
+import { createMap } from './map.js?v=1';
 
 const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -79,6 +80,10 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
   const acts = data.acts ? createActs({ scene, model, data, camera, bvh, base: w.start?.[1] ?? base, feet, wake: () => { idle = 0; } }) : null, bright = renderer.toneMappingExposure; api.acts = acts;
+  const plan = document.getElementById('walkMap'), light = [document.getElementById('walkDay'), document.getElementById('walkNight')], map = acts ? createMap({ model, canvas: plan, room: data.acts.plan || data.acts.room, skip: (o) => !!(o.userData.act || o.parent?.userData.act) || /^(V|W)$/.test(o.material.userData.lm) || o.material.vertexColors, moving: acts.round }) : null;
+  hint.classList.toggle('byMap', !!acts); for (const e of [plan, light[0].parentElement]) e.classList.toggle('hidden', !acts);
+  const tone = (n) => bright * (feet.z > 0.25 ? data.lit.outside * (1 - n) + 2.5 * n : 1.4 * (1 - n) + 1.95 * n);
+  function setLight(n) { const L = acts.lit; L.nto = n; L.to = 1; idle = 0; light.forEach((b, i) => { b.setAttribute('aria-pressed', i === n); b.blur(); }); }
 
   function fit() { camera.fov = cam ? lens.fov(window.innerWidth, window.innerHeight) : window.innerWidth < window.innerHeight ? 92 : 66; camera.updateProjectionMatrix(); }
 
@@ -146,7 +151,8 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
     if (acts) {                                          // eyes: the garden is much brighter than the room
-      acts.step(dt); const z = renderer.toneMappingExposure, t = bright * (feet.z > 0.25 ? data.lit.outside : 1.4); if (Math.abs(t - z) > 0.004) { renderer.toneMappingExposure += (t - z) * (1 - Math.exp(-dt * 2.2)); idle = 0; }
+      acts.step(dt); const z = renderer.toneMappingExposure, t = tone(acts.lit.nto); if (Math.abs(t - z) > 0.004) { renderer.toneMappingExposure += (t - z) * (1 - Math.exp(-dt * 2.2)); idle = 0; }
+      map.step(feet.x, feet.z, yaw);
     }
     lastDt = dt; world.children[0].position.copy(camera.position);
     // standing still: the movement fades out and drawing stops, so the phone stays cool
@@ -182,6 +188,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     [window, 'keydown', (e) => { if (e.code === 'Escape') { exit(); return; } if (/^(Arrow|Key[WASD]|Shift)/.test(e.code)) { keys.add(e.code); hint.classList.add('gone'); if (e.code.startsWith('Arrow')) e.preventDefault(); } }],
     [window, 'keyup', (e) => keys.delete(e.code)], [window, 'blur', () => { keys.clear(); letGo(); }],
     [document.getElementById('walkExit'), 'click', exit],
+    ...(acts ? [[light[0], 'click', () => setLight(0)], [light[1], 'click', () => setLight(1)], [window, 'resize', () => { map.resize(); idle = 0; }]] : []),
     [btnCam, 'click', () => { setCam(!cam); btnCam.blur(); }],
     [btnSnd, 'click', () => { steps.on = !steps.on; btnSnd.setAttribute('aria-pressed', steps.on); btnSnd.blur(); }],
   ];
@@ -194,7 +201,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   }
   function exit() {
     if (!api.on) return;
-    api.on = false; EV.forEach(([t, n, f]) => t.removeEventListener(n, f)); keys.clear(); letGo(); look.id = null; steps.stop(); acts?.stop(); renderer.toneMappingExposure = bright; lens.free(); renderer.setRenderTarget(null);
+    api.on = false; EV.forEach(([t, n, f]) => t.removeEventListener(n, f)); keys.clear(); letGo(); look.id = null; steps.stop(); acts?.stop(); renderer.toneMappingExposure = bright * (acts?.lit.nto ? 1.5 : 1); lens.free(); renderer.setRenderTarget(null);
     scene.remove(world); ui.classList.add('hidden'); document.body.classList.remove('isWalk');
     if (renderer.getPixelRatio() !== ratio) { renderer.setPixelRatio(ratio); renderer.setSize(window.innerWidth, window.innerHeight, false); }
     onExit();

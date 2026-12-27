@@ -51,7 +51,7 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
       if (i >= 0 && im?.complete && im.naturalWidth) { const s = Math.max(768 / im.naturalWidth, 432 / im.naturalHeight); x.drawImage(im, 384 - im.naturalWidth * s / 2, 216 - im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s); } else { x.fillStyle = '#ff8a2a'; x.font = '800 92px system-ui, sans-serif'; x.fillText('GULO', 384, 226); x.fillStyle = '#fff'; x.font = '500 28px system-ui, sans-serif'; x.fillText('3D VIEWER', 384, 274); }
       map.needsUpdate = true;
     };
-    return { on: false, set(s) { this.on = s; t = 0; shown = -2; if (s && !pics.length) for (const u of A.tv) { const im = new Image(); im.src = u; pics.push(im); } m.material = s ? on : off; if (s) this.tick(0); wake(); },
+    return { on: false, dim(n) { on.color.setScalar(1.15 * (1 - .55 * n)); }, set(s) { this.on = s; lit.tv = s ? 1.1 : 0; lit.set(lit.k); t = 0; shown = -2; if (s && !pics.length) for (const u of A.tv) { const im = new Image(); im.src = u; pics.push(im); } m.material = s ? on : off; if (s) this.tick(0); wake(); },
       tick(dt) { if (!this.on) return; t += dt; const i = t < 1.8 ? -1 : Math.floor((t - 1.8) / 4) % pics.length; if (i !== shown) { shown = i; draw(i); wake(); } } };
   })();
 
@@ -129,15 +129,17 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
   const key = (e) => { if (e.code === 'KeyE' && !e.repeat) use(); if (e.code === 'KeyR' && !e.repeat) rotate(); };
 
   return {
+    lit, tv, round: () => Object.entries(A.move).map(([k, t]) => [parts[k].g.position.x, parts[k].g.position.z, t.r]),
     parts, use, paint, rotate, get target() { return target; }, get held() { return held; }, free,
     start() { go.addEventListener('click', use); alt.addEventListener('click', rotate); window.addEventListener('keydown', key); dot.classList.remove('hidden'); },
-    stop() { held = target = null; show(); shut(); go.removeEventListener('click', use); alt.removeEventListener('click', rotate); window.removeEventListener('keydown', key); dot.classList.add('hidden'); },
+    stop() { if (lit.n !== lit.nto || lit.k !== lit.to) { lit.n = lit.nto; lit.k = lit.to; lit.set(lit.k); tv.dim(lit.n); } held = target = null; show(); shut(); go.removeEventListener('click', use); alt.removeEventListener('click', rotate); window.removeEventListener('keydown', key); dot.classList.add('hidden'); },
     step(dt) {
       const D = parts.door, W = parts.window, F = parts.fan;
       for (const [p, s] of [[D, .95], [W, 1.15]]) if (p.k !== p.to) { p.k = THREE.MathUtils.clamp(p.k + Math.sign(p.to - p.k) * dt / s, 0, 1); wake(); }
       D.g.rotation.y = -ease(D.k) * 1.62; W.g.position.x = W.home.x + ease(W.k) * 1.29;
       if (F.k !== F.to) F.k = Math.abs(F.to - F.k) < .004 ? F.to : F.k + (F.to - F.k) * (1 - Math.exp(-dt * .9)); if (F.k) { spin = (spin + dt * F.k * 9.5) % (Math.PI * 2); F.g.rotation.y = spin; wake(); }
       if (lit.k !== lit.to) { lit.k = THREE.MathUtils.clamp(lit.k + Math.sign(lit.to - lit.k) * dt / .22, 0, 1); lit.set(lit.k); wake(); }
+      if (lit.n !== lit.nto) { lit.n = THREE.MathUtils.clamp(lit.n + Math.sign(lit.nto - lit.n) * dt / 1.1, 0, 1); lit.set(lit.k); tv.dim(lit.n); wake(); }
       tv.tick(dt); if (held) carry(dt);
       if (++n % 5 === 0) { const t = held ? null : look(); if (t !== target) { target = t; if (shownRow && t !== shownRow && t) shut(); show(); wake(); } }
     },
