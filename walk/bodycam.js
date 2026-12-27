@@ -7,7 +7,7 @@ const HALF = THREE.MathUtils.degToRad(49), CURVE = .13;     // centre to corner 
 const QUAD = new THREE.PlaneGeometry(2, 2), CAM = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
-export function createLens(renderer, phone) {
+export function createLens(renderer, phone, hdr) {
   // Phones first: an 8-bit picture with a fixed number of pixels, one light pass, and smaller steps when frames come late.
   const size = new THREE.Vector2(), LEVEL = [1, .8, .64, .5], BUDGET = phone ? 620e3 : 2.6e6;
   let rt = null, level = 0, wait = 0, sum = 0, n = 0, light = 1;
@@ -44,7 +44,7 @@ export function createLens(renderer, phone) {
     },
     render(world, camera, dt, rate) {
       renderer.getDrawingBufferSize(size); const k = Math.min(phone ? 1 : 1.2, Math.sqrt(BUDGET / (size.x * size.y))) * LEVEL[level], w = Math.round(size.x * k), h = Math.round(size.y * k);
-      if (!rt || rt.width !== w || rt.height !== h) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { samples: phone ? 2 : 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace; }
+      if (!rt || rt.width !== w || rt.height !== h) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { samples: phone ? 2 : 4 }); if (hdr) { rt.texture.type = THREE.HalfFloatType; rt.texture.format = THREE.RGBFormat; rt.texture.internalFormat = 'R11F_G11F_B10F'; } else rt.texture.colorSpace = THREE.SRGBColorSpace; }
       const c = THREE.MathUtils.clamp, f = 0.010 / HALF;     // shutter time: how far the view turns while it is open
       renderer.setRenderTarget(rt); renderer.render(world, camera); renderer.setRenderTarget(null);
       U.t.value = rt.texture; U.aspect.value = size.x / size.y; U.time.value = (U.time.value + dt) % 10; U.light.value = light;

@@ -1,0 +1,118 @@
+{
+ "title": "Modern Hall",
+ "description": "Daylight study of a living hall. Walk inside with the Walk button.",
+ "author": "E. Gulothungan B.E.",
+ "builders": "",
+ "model": "model.glb",
+ "views": [
+  {
+   "name": "TV wall",
+   "position": [
+    4.0,
+    1.5,
+    -4.05
+   ],
+   "target": [
+    0.4,
+    1.1,
+    -1.35
+   ],
+   "fov": 62,
+   "ortho": false,
+   "thumb": "views/0.jpg"
+  },
+  {
+   "name": "Sofa side",
+   "position": [
+    0.75,
+    1.5,
+    -3.95
+   ],
+   "target": [
+    4.9,
+    0.95,
+    -0.9
+   ],
+   "fov": 62,
+   "ortho": false,
+   "thumb": "views/1.jpg"
+  },
+  {
+   "name": "Art wall",
+   "position": [
+    3.5,
+    1.5,
+    -0.75
+   ],
+   "target": [
+    2.2,
+    1.15,
+    -4.4
+   ],
+   "fov": 62,
+   "ortho": false,
+   "thumb": "views/2.jpg"
+  },
+  {
+   "name": "Garden side",
+   "position": [
+    3.3,
+    1.5,
+    -4.1
+   ],
+   "target": [
+    2.9,
+    1.05,
+    0
+   ],
+   "fov": 62,
+   "ortho": false,
+   "thumb": "views/3.jpg"
+  }
+ ],
+ "walk": {
+  "start": [
+   4.9,
+   0,
+   -3.95
+  ],
+  "yaw": 1.95
+ },
+ "lit": {
+  "max": 4.0,
+  "light": {
+   "A": "lightA.webp",
+   "B": "lightB.webp"
+  },
+  "env": "env.webp",
+  "box": [
+   [
+    0,
+    0,
+    -4.6
+   ],
+   [
+    6.2,
+    3.05,
+    0
+   ]
+  ],
+  "eye": [
+   3.0,
+   1.35,
+   -2.2
+  ],
+  "trees": {
+   "map": "trees.webp",
+   "at": [
+    3.0,
+    1.5,
+    -1.0
+   ],
+   "r": 14,
+   "low": -4,
+   "high": 41
+  },
+  "exposure": 1.93
+ }
+}

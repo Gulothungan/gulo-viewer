@@ -11,7 +11,7 @@ if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
   status.textContent = 'Model link is not valid.';
   throw new Error('missing ?m=');
 }
-const base = `../m/${id}/`;
+const base = `${id === 'hall' ? '' : '../'}m/${id}/`;
 
 // ---------- Renderer / scene ----------
 const canvas = $('view');
@@ -204,6 +204,8 @@ async function load() {
   }).catch(() => null);
   if (!gltf) { status.textContent = 'Could not load the model.'; return; }
   model = gltf.scene;
+  let litSky = null;
+  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = (await (await import('./lit.js?v=1')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
   scene.add(model);
   bounds.setFromObject(model);
   radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.01);
@@ -292,7 +294,7 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=6')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=7')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();

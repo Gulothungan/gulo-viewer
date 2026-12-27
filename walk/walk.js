@@ -2,7 +2,7 @@
 // Left thumb = joystick, any other drag = look. Computer: W A S D / arrow keys + mouse drag.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { createLens, createBody, createSteps } from './bodycam.js?v=3';
+import { createLens, createBody, createSteps } from './bodycam.js?v=4';
 
 const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,13 +67,13 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   };
   const mid = bounds.getCenter(new THREE.Vector3());
   const edge = drop(mid.x, bounds.max.y + 1, bounds.max.z - 0.3);
-  const base = edge && edge.point.y < bounds.min.y + 1.2 ? edge.point.y : bounds.min.y;
-  const world = outdoors(base - 0.03, mid);
+  const base = data.lit ? (data.walk?.start?.[1] ?? 0) - 0.3 : edge && edge.point.y < bounds.min.y + 1.2 ? edge.point.y : bounds.min.y;
+  const world = outdoors(base - 0.03, mid); if (data.lit) world.visible = false;     // a lit room brings its own garden and sky
   const w = data.walk || {}, start = w.start || [mid.x, base, bounds.max.z + 2];
   const feet = new THREE.Vector3(), seg = new THREE.Line3(), box = new THREE.Box3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const keys = new Set(), stick = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
   let yaw = 0, pitch = 0, fall = 0, eyeY = 0, stride = 0, speed = 0, vx = 0, vz = 0, slow = 0, ratio = 0;
-  const lens = createLens(renderer, phone), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
+  const lens = createLens(renderer, phone, !!data.lit), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
   const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, seenYaw = 0, seenPitch = 0;
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
