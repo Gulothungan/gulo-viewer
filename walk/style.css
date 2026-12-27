@@ -342,13 +342,17 @@ body.isFull #fullHint, body.isFull #rotateHint, body.isFull #measureHint, body.i
   touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; display: grid; place-items: center;
   background: rgba(12,18,32,.38); border: 2px solid rgba(255,255,255,.65);
 }
+.walkOpts { position: absolute; right: calc(env(safe-area-inset-right) + 14px); top: calc(env(safe-area-inset-top) + 14px); display: flex; gap: 10px; pointer-events: auto; }
+.walkOpts .viewBtn { min-width: 46px; min-height: 44px; padding: 10px; justify-content: center; background: rgba(12,18,32,.82); border-color: rgba(255,255,255,.35); box-shadow: 0 4px 14px rgba(0,0,0,.35); opacity: .7; }
+.walkOpts .viewBtn svg { width: 22px; }
+.walkOpts .viewBtn[aria-pressed="true"] { background: #b34700; border-color: #ffb27a; opacity: 1; }
 .walkPad i { width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.92); box-shadow: 0 3px 10px rgba(0,0,0,.4); }
 .walkHint {
   position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 72px); transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100% - 32px);
   padding: 9px 16px; border-radius: 14px; background: rgba(12,18,32,.82); font-size: 15px; line-height: 1.35; text-align: center; transition: opacity .5s;
 }
 .walkHint.gone { opacity: 0; }
-.walkBtn:focus-visible, .walkExit:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.walkBtn:focus-visible, .walkExit:focus-visible, .walkOpts .viewBtn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 body.isFull .walkBtn { display: flex; }
 body.isWalk .top, body.isWalk .viewPick, body.isWalk .saved, body.isWalk .panel, body.isWalk .walkBtn,
 body.isWalk .navPair, body.isWalk .pill, body.isWalk .tag { display: none !important; }

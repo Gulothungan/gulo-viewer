@@ -292,7 +292,7 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=3')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=5')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();
@@ -382,7 +382,7 @@ renderer.setAnimationLoop(() => {
   dirty = false;
   if (camera.isOrthographicCamera) updateOrtho();
   updateMeasureVisuals();
-  renderer.render(scene, camera);
+  if (walk?.on) walk.render(); else renderer.render(scene, camera);
 });
 
 // ---------- Snapshot ----------
