@@ -6,12 +6,12 @@ const HALF = THREE.MathUtils.degToRad(52), TALL = THREE.MathUtils.degToRad(57), 
 const QUAD = new THREE.PlaneGeometry(2, 2), CAM = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
-export function createLens(renderer, phone, hdr) {
+export function createLens(renderer, phone, hdr, small) {
   // Phones first: the picture starts at a size every phone can draw, grows while frames come on time, and shrinks for good when they come late.
-  const size = new THREE.Vector2(), PIXELS = phone ? [430e3, 640e3, 820e3, 1050e3, 1300e3] : [1e6, 1.6e6, 2.6e6, 3.6e6], KEY = 'guloWalkSize2', today = Math.floor(Date.now() / 864e5);
+  const size = new THREE.Vector2(), PIXELS = small ? [340e3, 460e3, 600e3, 760e3] : phone ? [430e3, 640e3, 820e3, 1050e3, 1300e3] : [1e6, 1.6e6, 2.6e6, 3.6e6], KEY = small ? 'guloWalkSizeS' : 'guloWalkSize2', today = Math.floor(Date.now() / 864e5);
   let top = PIXELS.length - 1, moving = null, full = null, last = null, before = 0, fixed = false, wait = 0, sum = 0, n = 0, slow = 0, good = 0, light = 1;
   try { const [s, day] = (localStorage.getItem(KEY) || '').split(':').map(Number); if (day === today) top = Math.min(top, s); } catch { /* private window */ }
-  let level = Math.min(2, top);
+  let level = Math.min(small ? 1 : 2, top);
   const scene = new THREE.Scene(), quad = new THREE.Mesh(QUAD); quad.frustumCulled = false; scene.add(quad);
   const U = { t: { value: null }, aspect: { value: 1 }, px: { value: new THREE.Vector2() }, lag: { value: new THREE.Vector2() }, time: { value: 0 }, light: { value: 1 } };
   quad.material = new THREE.ShaderMaterial({
@@ -43,7 +43,7 @@ export function createLens(renderer, phone, hdr) {
       const mean = sum / n, late = slow > 9; sum = n = slow = 0;      // one hiccup is not a slow phone
       if (late) {
         good = 0; wait = 12; if (before && mean > before * .93) { fixed = true; level++; try { localStorage.removeItem(KEY); } catch { /* private window */ } return false; }      // smaller did not help: the picture size is not what is slow (or the phone is set to 30 a second), so keep the good size
-        if (!level) return true;      // still late at the smallest size: the lens has to go
+        if (!level) { try { localStorage.setItem('guloLite', Date.now()); } catch { /* private window */ } return true; }      // still late at the smallest size: the lens has to go, and the next visit gets the light pictures
         before = mean;
         top = --level; try { localStorage.setItem(KEY, top + ':' + today); } catch { /* private window */ } return false;
       }
@@ -51,7 +51,7 @@ export function createLens(renderer, phone, hdr) {
       return false;
     },
     render(world, camera, dt, rate, rest) {             // rest: standing still, one last picture with everything the screen can show
-      renderer.getDrawingBufferSize(size); const k = Math.min(1.2, Math.sqrt((rest ? phone ? 1.6e6 : 3.6e6 : PIXELS[level]) / (size.x * size.y))), w = Math.round(size.x * k), h = Math.round(size.y * k);
+      renderer.getDrawingBufferSize(size); const k = Math.min(1.2, Math.sqrt((rest ? small ? 1.1e6 : phone ? 1.6e6 : 3.6e6 : PIXELS[level]) / (size.x * size.y))), w = Math.round(size.x * k), h = Math.round(size.y * k);
       let rt = rest ? full : moving;                       // two pictures kept side by side: changing between walking and standing costs nothing
       if (!rt || rt.width !== w || rt.height !== h || rt.samples !== (phone ? 2 : 4)) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { samples: phone ? 2 : 4 }); wait = Math.max(wait, 6); if (rest) full = rt; else moving = rt; if (hdr) { rt.texture.type = THREE.HalfFloatType; rt.texture.format = THREE.RGBFormat; rt.texture.internalFormat = 'R11F_G11F_B10F'; } else rt.texture.colorSpace = THREE.SRGBColorSpace; }
       const c = THREE.MathUtils.clamp;

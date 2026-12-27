@@ -2,7 +2,7 @@
 // Left thumb = joystick, any other drag = look. Computer: W A S D / arrow keys + mouse drag.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { createLens, createBody, createSteps } from './bodycam.js?v=10';
+import { createLens, createBody, createSteps } from './bodycam.js?v=11';
 import { createActs } from './act.js?v=5';
 import { createMap } from './map.js?v=1';
 
@@ -75,7 +75,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const feet = new THREE.Vector3(), seg = new THREE.Line3(), box = new THREE.Box3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const keys = new Set(), stick = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
   let yaw = 0, pitch = 0, fall = 0, eyeY = 0, stride = 0, speed = 0, vx = 0, vz = 0, slow = 0, ratio = 0;
-  const lens = createLens(renderer, phone, !!data.lit), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
+  const lens = createLens(renderer, phone, !!data.lit, data.small), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
   const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, rest = false, beat = 0, seenYaw = 0, seenPitch = 0;
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 

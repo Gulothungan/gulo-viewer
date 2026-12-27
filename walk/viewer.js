@@ -185,6 +185,23 @@ function stepTween(dt) {
 }
 controls.addEventListener('start', () => { tween = null; });
 
+// ---------- Phones with little memory: half-size pictures ----------
+// Asked in this order: ?lite=1 / 0 in the link, trouble met here in the last 7 days, then what the browser tells about memory and graphics chip.
+const LITE = 'guloLite', OPEN = 'guloOpen', put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private window */ } }, get = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
+function weakPhone() {
+  const ask = new URLSearchParams(location.search).get('lite'); if (ask) return ask === '1';
+  if (Date.now() - get(OPEN) < 36e5) { put(OPEN, null); put(LITE, Date.now()); }      // the page never got to say goodbye: the phone closed it for lack of memory
+  if (Date.now() - get(LITE) < 6048e5) return true;
+  const gb = navigator.deviceMemory, gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), chip = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  if (gb) return gb <= 2 || (COARSE && gb <= 4 && /Adreno \(TM\) ([2-5]\d\d|61\d)|Mali-(4|T|G31|G51|G52)|PowerVR|IMG BXE/i.test(chip));
+  return COARSE && /iPhone/.test(navigator.userAgent) && window.devicePixelRatio === 2 && Math.min(screen.width, screen.height) <= 375;      // iPhones do not tell their memory; these are the small older ones
+}
+function watchMemory() {
+  const mark = () => put(OPEN, document.visibilityState === 'visible' ? Date.now() : null);
+  mark(); document.addEventListener('visibilitychange', mark); window.addEventListener('pagehide', () => put(OPEN, null));
+  setInterval(() => { if (document.visibilityState === 'visible') mark(); }, 6e4);
+}
+
 // ---------- Load ----------
 async function load() {
   let data = {};
@@ -195,6 +212,15 @@ async function load() {
   } catch (e) {
     status.textContent = 'Model not found.';
     return;
+  }
+  if (data.lite) {
+    const lite = weakPhone(); watchMemory();
+    if (lite) {
+      const l = data.lit, to = (u) => data.lite + u; data.small = true; data.model = to(data.model || 'model.glb');
+      l.env = to(l.env); l.envDay = to(l.envDay); for (const k in l.light) l.light[k] = to(l.light[k]); if (l.trees) l.trees.map = to(l.trees.map);
+      if (data.acts?.floor) data.acts.floor = data.acts.floor.replace(/[^/]*$/, (f) => to(f));
+    } else canvas.addEventListener('webglcontextlost', () => { if (document.visibilityState === 'visible') { put(LITE, Date.now()); location.reload(); } });
+    document.documentElement.dataset.quality = lite ? 'lite' : 'full';
   }
   document.title = data.title ? `${data.title} – Gulo 3D Viewer` : 'Gulo 3D Viewer';
   fillInfo(data);
@@ -231,7 +257,7 @@ async function load() {
   else goTo(defaultView(), false);
   if (data.lit) {                                          // everything walk mode needs is made ready now, so nothing stops when the visitor taps Walk
     status.textContent = 'Opening the doors…'; await new Promise((r) => setTimeout(r, 30));
-    try { walk = (await import('./walk.js?v=18')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data, onExit: leaveWalk }); walk.warm(); resize(); invalidate(); } catch (e) { console.warn('[Gulo] Walk not ready', e); walk = null; }
+    try { walk = (await import('./walk.js?v=19')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data, onExit: leaveWalk }); walk.warm(); resize(); invalidate(); } catch (e) { console.warn('[Gulo] Walk not ready', e); walk = null; }
   }
   status.classList.add('hidden');
   if (data.walk !== false) { walkData = data; $('btnWalk').classList.remove('hidden'); }
@@ -299,7 +325,7 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=18')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=19')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();
