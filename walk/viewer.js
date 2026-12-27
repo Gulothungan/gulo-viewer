@@ -294,7 +294,7 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=7')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=8')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();

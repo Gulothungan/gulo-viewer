@@ -3,7 +3,7 @@
 // Numbers measured on body-camera game footage: 1 stride (2 steps) a second, roll 1 to 2.5 deg a stride.
 import * as THREE from 'three';
 
-const HALF = THREE.MathUtils.degToRad(49), CURVE = .13;     // centre to corner of the picture; how strongly the lens bends
+const HALF = THREE.MathUtils.degToRad(52), TALL = THREE.MathUtils.degToRad(57), CURVE = .13;     // centre to corner of the picture; how strongly the lens bends
 const QUAD = new THREE.PlaneGeometry(2, 2), CAM = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
@@ -33,7 +33,7 @@ export function createLens(renderer, phone, hdr) {
   });
   return {
     get level() { return level; }, get light() { return light; }, get size() { return rt ? [rt.width, rt.height] : null; },
-    fov(w, h) { return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(HALF) * h / Math.hypot(w, h))); },
+    fov(w, h) { return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(h > w ? TALL : HALF) * h / Math.hypot(w, h))); },
     reset() { wait = 30; sum = n = 0; },
     late(dt) {                                             // real time between frames: 24 late frames make the picture one size smaller
       if (wait-- > 0 || dt > .25) return false;

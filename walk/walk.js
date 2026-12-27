@@ -2,7 +2,7 @@
 // Left thumb = joystick, any other drag = look. Computer: W A S D / arrow keys + mouse drag.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { createLens, createBody, createSteps } from './bodycam.js?v=4';
+import { createLens, createBody, createSteps } from './bodycam.js?v=5';
 
 const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -77,7 +77,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, seenYaw = 0, seenPitch = 0;
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
-  function fit() { camera.fov = cam ? lens.fov(window.innerWidth, window.innerHeight) : window.innerWidth < window.innerHeight ? 78 : 62; camera.updateProjectionMatrix(); }
+  function fit() { camera.fov = cam ? lens.fov(window.innerWidth, window.innerHeight) : window.innerWidth < window.innerHeight ? 92 : 66; camera.updateProjectionMatrix(); }
 
   function push() {                                    // walls, railings, furniture: slide along, never through
     for (let i = 0; i < 3; i++) {
