@@ -68,6 +68,7 @@ let activeView = -1;
 
 // The view FOV applies to the SHORTER screen side, so the model keeps the same comfortable size
 // when the phone rotates between portrait and landscape.
+let litAround = null;
 let baseFov = 60, litSet = null, viewExp = 1;
 let walk = null;
 function applyFov() {
@@ -238,8 +239,8 @@ async function load() {
   }).catch(() => null);
   if (!gltf) { status.textContent = 'Could not load the model.'; return; }
   model = gltf.scene; if (boxes) data.solid = await boxes;
-  let litSky = null; litSet = data.lit || null;
-  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = data.lit.zones ? (await (await import('./house.js?v=1')).lightHouse(model, base, data.lit, renderer, scene)).sky : (await (await import('./lit.js?v=7')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
+  let litSky = null, home = null; litAround = null; litSet = data.lit || null;
+  if (data.lit) { status.textContent = 'Lighting the room…'; if (data.lit.zones) { const h = await (await import('./house.js?v=2')).lightHouse(model, base, data.lit, renderer, scene); litSky = h.sky; litAround = h.around; home = h.home; } else litSky = (await (await import('./lit.js?v=7')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = !!home; }
   scene.add(model);
   bounds.setFromObject(model);
   radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.01);
@@ -248,7 +249,7 @@ async function load() {
   controls.minDistance = radius * 0.02;
   controls.maxDistance = radius * 20;
 
-  const size = bounds.getSize(new THREE.Vector3()), c = bounds.getCenter(new THREE.Vector3());
+  const size = (home || bounds).getSize(new THREE.Vector3()), c = (home || bounds).getCenter(new THREE.Vector3());
   const span = Math.max(size.x, size.z, 0.01);
   grid.position.set(c.x, bounds.min.y, c.z);
   grid.scale.set(span * 6, span * 6, 1);
@@ -264,7 +265,7 @@ async function load() {
   else goTo(defaultView(), false);
   if (data.lit) {                                          // everything walk mode needs is made ready now, so nothing stops when the visitor taps Walk
     status.textContent = 'Opening the doors…'; await new Promise((r) => setTimeout(r, 30));
-    try { walk = (await import('./walk.js?v=21')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data, onExit: leaveWalk }); walk.warm(); resize(); invalidate(); } catch (e) { console.warn('[Gulo] Walk not ready', e); walk = null; }
+    try { walk = (await import('./walk.js?v=22')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data, onExit: leaveWalk }); litAround?.(true); walk.warm(); litAround?.(false); resize(); invalidate(); } catch (e) { console.warn('[Gulo] Walk not ready', e); walk = null; }
   }
   status.classList.add('hidden');
   if (data.walk !== false) { walkData = data; $('btnWalk').classList.remove('hidden'); }
@@ -332,15 +333,15 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=21')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=22')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible, exposure: viewExp };
-    tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();
+    tween = null; useCamera(false); controls.enabled = false; grid.visible = false; litAround?.(true); walk.enter();
     $('walkLabel').textContent = 'Walk';
   } catch (e) { console.warn('[Gulo] Walk failed', e); $('walkLabel').textContent = 'No internet. Tap again'; }
 });
 function leaveWalk() {
-  controls.enabled = true; grid.visible = walkBack.grid; goTo(walkBack, false); invalidate();
+  controls.enabled = true; litAround?.(false); grid.visible = walkBack.grid; goTo(walkBack, false); invalidate();
 }
 
 // ---------- Measure ----------

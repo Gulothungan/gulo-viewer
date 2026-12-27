@@ -22,7 +22,7 @@ export function createHouseActs({ model, data, camera, bvh, solid, feet, wake })
     for (const o of p.list) o.traverse((m) => { if (m.isMesh) { m.geometry.computeBoundingBox(); p.box.union(box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).applyMatrix4(inv)); } });
     p.box.expandByScalar(.03); if (p.kind === 'fan') { p.box.expandByVector(new THREE.Vector3(.1, .12, .1)); }
   }
-  const all = Object.values(parts), doors = all.filter((p) => p.kind === 'door'), fans = all.filter((p) => p.kind === 'fan'), moves = all.filter((p) => p.kind === 'move'), swing = parts.swing, FAR = { door: 2.6, fan: 4, tv: 6.2, move: 2.8, swing: 3 };
+  const all = Object.values(parts), doors = all.filter((p) => p.kind === 'door'), slides = all.filter((p) => p.kind === 'slide'), fans = all.filter((p) => p.kind === 'fan'), moves = all.filter((p) => p.kind === 'move'), swing = parts.swing, FAR = { door: 2.6, slide: 2.8, fan: 4, tv: 6.2, move: 2.8, swing: 3 };
   const near = (p) => Math.abs(feet.y - p.floor) < 1.6;
 
   // ---------- where am I, what can be seen
@@ -40,6 +40,7 @@ export function createHouseActs({ model, data, camera, bvh, solid, feet, wake })
   const onoff = (p) => ({ name: p.name, far: FAR[p.kind], text: () => (p.to ? 'Turn off' : 'Turn on'), use: () => { p.to = p.to ? 0 : 1; } }), KIND = {};
   for (const [n, p] of Object.entries(parts)) {
     KIND[n] = p.kind === 'door' ? { name: p.name, far: FAR.door, text: () => (p.to ? 'Close' : 'Open'), use: () => { p.to = p.to ? 0 : 1; } }
+      : p.kind === 'slide' ? { name: p.name, far: FAR.slide, text: () => (p.to ? 'Close' : 'Open'), use: () => { const t = p.to ? 0 : 1; for (const q of slides) if (q.floor === p.floor) q.to = t; } }
       : p.kind === 'tv' ? { name: p.name, far: FAR.tv, text: () => (p.on ? 'Turn off' : 'Turn on'), use: () => tv.put(p, !p.on) }
         : p.kind === 'move' ? { name: p.name, far: FAR.move, text: () => 'Move', use: () => { held = n; turn = p.g.rotation.y; } }
           : p.kind === 'swing' ? { name: p.name, far: FAR.swing, text: () => (p.to ? 'Stop' : 'Swing'), use: () => { p.to = p.to ? 0 : 1; } } : onoff(p);
@@ -101,7 +102,7 @@ export function createHouseActs({ model, data, camera, bvh, solid, feet, wake })
   const RIM = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vec3 d = normalize(normalMatrix * normal); p.xyz += d * .0032 * max(1., -p.z); gl_Position = projectionMatrix * p; }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.6, 1.05, .45, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
   function rim(name) {                                     // thin bright line round the thing in front of you
     if (glow?.name === name) return; if (glow) for (const m of glow.list) m.removeFromParent(); glow = null; const p = parts[name]; if (!p) return;
-    glow = { name, list: [] }; for (const o of p.list) o.traverse((m) => { if (m.isMesh && !glow.list.includes(m)) glow.list.push(m); }); glow.list = glow.list.map((m) => { const r = new THREE.Mesh(m.geometry, RIM); r.renderOrder = -1; m.add(r); return r; });
+    glow = { name, list: [] }; for (const o of p.list) o.traverse((m) => { if (m.isMesh && !m.material.transparent && !glow.list.includes(m)) glow.list.push(m); }); glow.list = glow.list.map((m) => { const r = new THREE.Mesh(m.geometry, RIM); r.renderOrder = -1; m.add(r); return r; });
   }
   const st = new THREE.TextureLoader().load(A.shadow, () => wake());
   A.shadows.forEach((name, i) => {
@@ -157,9 +158,10 @@ export function createHouseActs({ model, data, camera, bvh, solid, feet, wake })
     step(dt) {
       if (n % 5 === 0 || here < 0) {
         const z = zoneAt(feet.x, feet.y + .5, feet.z), m = visible(); if (z !== here) { here = z; lit.here = z; lit.outside(!z); wake(); }
-        if (m !== mask) { mask = m; lit.show(m); for (const p of all) p.g.visible = m === null || p.kind === 'door' || p === swing || !!(m & (1 << p.zone)); wake(); }
+        if (m !== mask) { mask = m; lit.show(m); for (const p of all) p.g.visible = m === null || p.kind === 'door' || p.kind === 'slide' || p === swing || !!(m & (1 << p.zone)); wake(); }
       }
       for (const p of doors) if (p.k !== p.to) { p.k = THREE.MathUtils.clamp(p.k + Math.sign(p.to - p.k) * dt / (p.id === 'main' ? 1.2 : .95), 0, 1); turnDoor(p); wake(); }
+      for (const p of slides) if (p.k !== p.to) { p.k = THREE.MathUtils.clamp(p.k + Math.sign(p.to - p.k) * dt / 1.3, 0, 1); p.g.position.x = p.home.x + p.dir * p.move * ease(p.k); wake(); }
       for (const p of fans) { if (p.k !== p.to) p.k = Math.abs(p.to - p.k) < .004 ? p.to : p.k + (p.to - p.k) * (1 - Math.exp(-dt * .9)); if (p.k && p.g.visible) { p.spin = (p.spin + dt * p.k * 9.5) % (Math.PI * 2); p.g.rotation.y = p.spin; wake(); } }
       if (swing && (swing.k || swing.to)) { swing.k = Math.abs(swing.to - swing.k) < .01 ? swing.to : swing.k + (swing.to - swing.k) * (1 - Math.exp(-dt * .8)); swing.spin += dt * swing.w; swing.g.rotation.x = Math.sin(swing.spin) * .15 * swing.k; if (near(swing)) wake(); }      // a pendulum as long as its ropes
       if (gas.on && here === A.gasZone) { gas.t += dt; if (gas.t > .07) { gas.t = 0; gas.g.children[0].scale.y = 1; gas.g.children[0].material.opacity = .7 + Math.random() * .25; wake(); } }
@@ -172,6 +174,7 @@ export function createHouseActs({ model, data, camera, bvh, solid, feet, wake })
       if (feet.y < 1) for (const p of moves) { const g = p.g.position, dx = feet.x - g.x, dz = feet.z - g.z, d = Math.hypot(dx, dz), r = p.r + .2; if (d < r && d > 1e-4) { feet.x += dx / d * (r - d); feet.z += dz / d * (r - d); } }
       const seg = (x0, z0, x1, z1, r) => { const ux = x1 - x0, uz = z1 - z0, t = THREE.MathUtils.clamp(((feet.x - x0) * ux + (feet.z - z0) * uz) / (ux * ux + uz * uz), 0, 1), dx = feet.x - x0 - ux * t, dz = feet.z - z0 - uz * t, d = Math.hypot(dx, dz); if (d < r && d > 1e-5) { feet.x += dx / d * (r - d); feet.z += dz / d * (r - d); } };
       for (const p of doors) { if (p.k > .9 || !near(p) || Math.abs(feet.x - p.home.x) + Math.abs(feet.z - p.home.z) > 3) continue; const a = p.g.rotation.y, c = Math.cos(a), s = Math.sin(a), [x, z] = p.dir; seg(p.home.x, p.home.z, p.home.x + (x * c + z * s) * p.len, p.home.z + (z * c - x * s) * p.len, .24); }
+      for (const p of slides) if (near(p) && Math.abs(feet.z - p.home.z) < 1) { const x = p.g.position.x; seg(x - p.half, p.home.z, x + p.half, p.home.z, .25); }
       if (swing && near(swing)) seg(swing.home.x - .7, swing.home.z, swing.home.x + .7, swing.home.z, .42);
     },
   };

@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createLens, createBody, createSteps } from './bodycam.js?v=11';
 import { createActs } from './act.js?v=6';
-import { createHouseActs } from './houseact.js?v=1';
+import { createHouseActs } from './houseact.js?v=2';
 import { createMap } from './map.js?v=3';
 
-const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
+const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1, JUMP = 2.9;      // metres, metres per second; a jump goes about 40 cm high
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function solid(model) {
@@ -75,10 +75,10 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const w = data.walk || {}, start = w.start || [mid.x, base, bounds.max.z + 2];
   const feet = new THREE.Vector3(), seg = new THREE.Line3(), box = new THREE.Box3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const keys = new Set(), stick = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
-  let yaw = 0, pitch = 0, fall = 0, eyeY = 0, stride = 0, speed = 0, vx = 0, vz = 0, slow = 0, ratio = 0;
+  let yaw = 0, pitch = 0, air = false, up = 0, eyeY = 0, stride = 0, speed = 0, vx = 0, vz = 0, slow = 0, ratio = 0;
   const lens = createLens(renderer, phone, !!data.lit, data.small), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
-  const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, rest = false, beat = 0, seenYaw = 0, seenPitch = 0;
-  const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
+  const btnJump = document.getElementById('walkJump'), btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, rest = false, beat = 0, seenYaw = 0, seenPitch = 0;
+  const api = { on: false, jump: () => jump(), feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
   const acts = data.acts ? (hs ? createHouseActs : createActs)({ solid: hs, scene, model, data, camera, bvh, base: w.start?.[1] ?? base, feet, wake: () => { idle = 0; } }) : null, bright = data.lit?.exposure || renderer.toneMappingExposure; api.acts = acts;
   const plan = document.getElementById('walkMap'), light = [document.getElementById('walkDay'), document.getElementById('walkNight')], map = acts ? createMap({ model, canvas: plan, room: data.acts.plan || data.acts.room, skip: (o) => !!(o.userData.act || o.parent?.userData.act) || /^(V|W)$/.test(o.material.userData.lm) || o.material.vertexColors, moving: acts.round, out: data.acts.out, soup: hs?.pos, levels: data.acts.levels }) : null;
@@ -130,8 +130,13 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     const ox = feet.x, oz = feet.z;
     if (Math.hypot(vx, vz) > 0.02) move(vx * dt, vz * dt); else vx = vz = 0;
     const y = ground();
-    if (feet.y - y > 0.5) { fall += 9.8 * dt; feet.y = Math.max(y, feet.y - fall * dt); } else { fall = 0; feet.y = y; }
-    eyeY += (feet.y - eyeY) * (1 - Math.exp(-dt * 11));
+    if (!air && feet.y - y > 0.5) { air = true; up = 0; }      // off an edge
+    if (air) {
+      up -= 9.8 * dt; let d = up * dt;
+      if (d > 0) { ray.direction.y = 1; const h = drop(feet.x, feet.y + EYE, feet.z); ray.direction.y = -1; if (h && h.distance < d + 0.18) { d = Math.max(0, h.distance - 0.18); up = 0; } }      // head under a ceiling or slab
+      feet.y += d; if (up <= 0 && feet.y <= y) { feet.y = y; air = false; up = 0; }
+    } else feet.y = y;
+    eyeY += (feet.y - eyeY) * (1 - Math.exp(-dt * (air ? 40 : 11)));
     speed += (Math.hypot(feet.x - ox, feet.z - oz) / dt - speed) * e; stride += speed * dt * 4.4;
     if (cam) {
       // the camera hangs on the body: it follows the look with a little delay and a small overshoot
@@ -140,7 +145,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
         if (still) { head.yaw = yaw; head.pitch = pitch; break; }
         head.vy += ((yaw - head.yaw) * 420 - head.vy * 30) * h; head.yaw += head.vy * h; head.vp += ((pitch - head.pitch) * 420 - head.vp * 30) * h; head.pitch += head.vp * h;
       }
-      const o = body.move(dt, speed, head.vy, Math.max(0, feet.y - eyeY), calm), ry = head.yaw + o.yaw, rp = head.pitch + o.pitch;
+      const o = body.move(dt, air ? 0 : speed, head.vy, air ? 0 : Math.max(0, feet.y - eyeY), calm), ry = head.yaw + o.yaw, rp = head.pitch + o.pitch;
       if (o.step) steps.play(o.step);
       if (!acts) { ray.direction.y = 1; lens.eye(!!drop(feet.x, eyeY + EYE + 0.1, feet.z), dt); ray.direction.y = -1; }
       camera.position.set(feet.x + o.x * c, eyeY + EYE + o.y, feet.z - o.x * s);
@@ -157,7 +162,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     }
     lastDt = dt; world.children[0].position.copy(camera.position);
     // standing still: the movement fades out and drawing stops, so the phone stays cool
-    const busy = len > 0 || speed > 0.03 || fall > 0 || Math.abs(yaw - seenYaw) + Math.abs(pitch - seenPitch) > 1e-4 || Math.abs(eyeY - feet.y) > 0.002;
+    const busy = len > 0 || speed > 0.03 || air || Math.abs(yaw - seenYaw) + Math.abs(pitch - seenPitch) > 1e-4 || Math.abs(eyeY - feet.y) > 0.002;
     seenYaw = yaw; seenPitch = pitch; idle = busy ? 0 : idle + dt; calm += ((idle > 0.8 ? 0 : 1) - calm) * (1 - Math.exp(-dt * 3));
     const was = rest; rest = idle >= 1.9; return !rest || !was;
   }
@@ -175,7 +180,9 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     knob.style.transform = `translate(${x * m}px, ${y * m}px)`; stick.x = Math.abs(x) < 0.12 ? 0 : x; stick.y = Math.abs(y) < 0.12 ? 0 : -y;
   };
   const letGo = () => { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+  const jump = () => { if (!air) { air = true; up = JUMP; idle = 0; hint.classList.add('gone'); } };
   const EV = [
+    [btnJump, 'pointerdown', (e) => { e.preventDefault(); jump(); }], [btnJump, 'click', (e) => { if (!e.detail) jump(); btnJump.blur(); }],
     [pad, 'pointerdown', (e) => { stick.id = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch { /* old browser */ } setStick(e); hint.classList.add('gone'); }],
     [pad, 'pointermove', (e) => { if (e.pointerId === stick.id) setStick(e); }],
     [pad, 'pointerup', letGo], [pad, 'pointercancel', letGo],
@@ -186,7 +193,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
       yaw -= (e.clientX - look.x) * f; pitch = THREE.MathUtils.clamp(pitch - (e.clientY - look.y) * f, -1.35, 1.35); look.x = e.clientX; look.y = e.clientY;
     }],
     [canvas, 'pointerup', (e) => { if (e.pointerId === look.id) look.id = null; }], [canvas, 'pointercancel', () => { look.id = null; }],
-    [window, 'keydown', (e) => { if (e.code === 'Escape') { exit(); return; } if (/^(Arrow|Key[WASD]|Shift)/.test(e.code)) { keys.add(e.code); hint.classList.add('gone'); if (e.code.startsWith('Arrow')) e.preventDefault(); } }],
+    [window, 'keydown', (e) => { if (e.code === 'Escape') { exit(); return; } if (e.code === 'Space' && !/^(BUTTON|INPUT)$/.test(e.target.tagName)) { e.preventDefault(); if (!e.repeat) jump(); return; } if (/^(Arrow|Key[WASD]|Shift)/.test(e.code)) { keys.add(e.code); hint.classList.add('gone'); if (e.code.startsWith('Arrow')) e.preventDefault(); } }],
     [window, 'keyup', (e) => keys.delete(e.code)], [window, 'blur', () => { keys.clear(); letGo(); }],
     [document.getElementById('walkExit'), 'click', exit],
     ...(acts ? [[light[0], 'click', () => setLight(0)], [light[1], 'click', () => setLight(1)], [window, 'resize', () => { map.resize(); idle = 0; }]] : []),
@@ -195,9 +202,9 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   ];
 
   function enter() {
-    api.on = true; ratio = renderer.getPixelRatio(); slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; if (acts) renderer.toneMappingExposure = tone(acts.lit.nto); vx = vz = fall = 0;
+    api.on = true; ratio = renderer.getPixelRatio(); slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; if (acts) renderer.toneMappingExposure = tone(acts.lit.nto); vx = vz = up = 0; air = false;
     scene.add(world); ui.classList.remove('hidden'); hint.classList.remove('gone'); document.body.classList.add('isWalk'); document.activeElement?.blur?.();
-    hint.textContent = document.body.classList.contains('mode-mobile') ? acts ? 'Left thumb: walk. Drag: look. Point the dot at the TV, door, wall or chairs.' : 'Left thumb: walk. Drag anywhere else: look around.' : acts ? 'W A S D: walk. Drag: look. Point the dot at things, press E.' : 'W A S D: walk. Shift: faster. Drag: look around.';
+    hint.textContent = document.body.classList.contains('mode-mobile') ? acts ? 'Left thumb: walk. Drag: look. Point the dot at the TV, door, wall or chairs.' : 'Left thumb: walk. Drag anywhere else: look around.' : acts ? 'W A S D: walk. Space: jump. Drag: look. Point the dot at things, press E.' : 'W A S D: walk. Shift: faster. Space: jump. Drag: look around.';
     EV.forEach(([t, n, f]) => t.addEventListener(n, f)); setCam(cam); steps.start(); acts?.start(); setTimeout(() => hint.classList.add('gone'), 7000);
   }
   function warm() {                                      // one hidden picture: shaders, textures and buffers are ready before the first step

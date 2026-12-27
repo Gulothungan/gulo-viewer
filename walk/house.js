@@ -115,5 +115,8 @@ export async function lightHouse(model, base, lit, renderer, scene) {
     outside(v) { shared.litOut.value = v ? 1 : 0; },
     show(mask) { for (const [z, L] of Object.entries(pieces)) { const v = mask === null || !!(mask & (1 << z)); if (L.shown !== v) { L.shown = v; for (const o of L) o.visible = v; } } },
   };
-  state.set(); return { sky };
+  // sky, trees and the ground beyond the compound: only for walking. From outside the house stands alone on the page's dark background
+  const land = list.filter((o) => /_(road|farground)$/.test(o.material.name)), home = new THREE.Box3(); for (const o of list) if (!land.includes(o)) home.expandByObject(o);
+  const around = (v) => { far.visible = v; for (const o of land) o.material.visible = v; };
+  around(false); state.set(); return { sky, around, home };
 }

@@ -358,6 +358,10 @@ body.isFull #fullHint, body.isFull #rotateHint, body.isFull #measureHint, body.i
 .walkMap { position: absolute; right: calc(env(safe-area-inset-right) + 14px); top: calc(env(safe-area-inset-top) + 70px); width: 92px; border-radius: 12px; background: rgba(12,18,32,.26); opacity: .8; pointer-events: none; }
 .walkLight { position: absolute; right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 40px); display: grid; gap: 10px; pointer-events: auto; }
 .walkLight.hidden { display: none; }
+.walkUi > .walkJump { position: absolute; right: calc(env(safe-area-inset-right) + 76px); bottom: calc(env(safe-area-inset-bottom) + 40px); width: 64px; height: 64px; padding: 0; display: grid; place-content: center; justify-items: center; gap: 1px; font: 600 13px/1.1 system-ui, sans-serif; border: 1.5px solid rgba(255,255,255,.55); border-radius: 50%; background: rgba(12,18,32,.5); color: #fff; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.walkJump svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.walkJump:active { transform: scale(.95); background: #b34700; border-color: #ffb27a; }
+.walkJump:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .walkLight button { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 1.5px solid rgba(255,255,255,.4); border-radius: 50%; background: rgba(12,18,32,.5); color: #fff; cursor: pointer; touch-action: manipulation; }
 .walkLight svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .walkLight button[aria-pressed="true"] { background: #b34700; border-color: #ffb27a; }
@@ -376,7 +380,7 @@ body.isFull #fullHint, body.isFull #rotateHint, body.isFull #measureHint, body.i
 .walkSwatches button { width: 44px; height: 44px; padding: 0; border: 2px solid rgba(255,255,255,.55); border-radius: 14px; background: var(--c); cursor: pointer; touch-action: manipulation; }
 .walkSwatches button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px #b34700; }
 .walkAct button:focus-visible, .walkSwatches button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-@media (max-height: 480px) { .walkMap { width: 84px; } .walkLight { bottom: calc(env(safe-area-inset-bottom) + 20px); } .walkSwatches { bottom: calc(env(safe-area-inset-bottom) + 18px); } .walkAct { top: calc(50% + 16px); } }
+@media (max-height: 480px) { .walkMap { width: 84px; } .walkLight, .walkUi > .walkJump { bottom: calc(env(safe-area-inset-bottom) + 20px); } .walkSwatches { bottom: calc(env(safe-area-inset-bottom) + 18px); } .walkAct { top: calc(50% + 16px); } }
 .walkBtn:focus-visible, .walkExit:focus-visible, .walkOpts .viewBtn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 body.isFull .walkBtn { display: flex; }
 body.isWalk .top, body.isWalk .viewPick, body.isWalk .saved, body.isWalk .panel, body.isWalk .walkBtn,
