@@ -352,6 +352,22 @@ body.isFull #fullHint, body.isFull #rotateHint, body.isFull #measureHint, body.i
   padding: 9px 16px; border-radius: 14px; background: rgba(12,18,32,.82); font-size: 15px; line-height: 1.35; text-align: center; transition: opacity .5s;
 }
 .walkHint.gone { opacity: 0; }
+.walkDot { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(12,18,32,.55); transition: transform .18s ease-out, background-color .18s; }
+.walkDot.hot { background: #ff8a2a; transform: scale(1.7); }
+.walkAct { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; }
+.walkAct span { padding: 2px 10px; border-radius: 8px; background: rgba(12,18,32,.72); color: #fff; font-size: 14px; }
+.walkAct div { display: flex; gap: 8px; }
+.walkAct span, .walkAct button { transition: opacity .4s; }
+.walkAct.rest span { opacity: 0; }
+.walkAct.rest button { opacity: .5; }
+.walkAct button { pointer-events: auto; min-height: 46px; padding: 0 20px; border: 1.5px solid #ffb27a; border-radius: 14px; background: #b34700; color: #fff; font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.walkAct #walkActAlt { background: rgba(12,18,32,.82); border-color: rgba(255,255,255,.5); }
+.walkAct button:active { transform: scale(.96); }
+.walkSwatches { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 176px); transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; border-radius: 20px; background: rgba(12,18,32,.78); pointer-events: auto; }
+.walkSwatches button { width: 44px; height: 44px; padding: 0; border: 2px solid rgba(255,255,255,.55); border-radius: 14px; background: var(--c); cursor: pointer; touch-action: manipulation; }
+.walkSwatches button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px #b34700; }
+.walkAct button:focus-visible, .walkSwatches button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-height: 480px) { .walkSwatches { bottom: calc(env(safe-area-inset-bottom) + 18px); } .walkAct { top: calc(50% + 16px); } }
 .walkBtn:focus-visible, .walkExit:focus-visible, .walkOpts .viewBtn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 body.isFull .walkBtn { display: flex; }
 body.isWalk .top, body.isWalk .viewPick, body.isWalk .saved, body.isWalk .panel, body.isWalk .walkBtn,

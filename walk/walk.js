@@ -2,7 +2,8 @@
 // Left thumb = joystick, any other drag = look. Computer: W A S D / arrow keys + mouse drag.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { createLens, createBody, createSteps } from './bodycam.js?v=5';
+import { createLens, createBody, createSteps } from './bodycam.js?v=6';
+import { createActs } from './act.js?v=2';
 
 const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,7 +11,7 @@ const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function solid(model) {
   let n = 0; const parts = [];
   model.updateWorldMatrix(true, true);
-  model.traverse((o) => { if (o.isMesh) { const c = o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; parts.push([o, c]); n += c; } });
+  model.traverse((o) => { if (o.isMesh && !o.userData.act && !o.parent.userData.act) { const c = o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; parts.push([o, c]); n += c; } });
   const pos = new Float32Array(n * 3), v = new THREE.Vector3(); let k = 0;
   for (const [o, c] of parts) {
     const p = o.geometry.attributes.position, ix = o.geometry.index;
@@ -77,6 +78,8 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, seenYaw = 0, seenPitch = 0;
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
+  const acts = data.acts ? createActs({ scene, model, data, camera, bvh, base: w.start?.[1] ?? base, feet, wake: () => { idle = 0; } }) : null, bright = renderer.toneMappingExposure; api.acts = acts;
+
   function fit() { camera.fov = cam ? lens.fov(window.innerWidth, window.innerHeight) : window.innerWidth < window.innerHeight ? 92 : 66; camera.updateProjectionMatrix(); }
 
   function push() {                                    // walls, railings, furniture: slide along, never through
@@ -102,7 +105,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   function move(dx, dz) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
     for (let i = 0; i < n; i++) {
-      const x = feet.x, z = feet.z; feet.x += dx / n; feet.z += dz / n; push();
+      const x = feet.x, z = feet.z; feet.x += dx / n; feet.z += dz / n; acts?.push(); push();
       const y = ground();
       if (y > feet.y) feet.y = y;                       // up one step
       if (Math.hypot(feet.x - mid.x, feet.z - mid.z) > 45) { feet.x = x; feet.z = z; }
@@ -133,7 +136,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
       }
       const o = body.move(dt, speed, head.vy, Math.max(0, feet.y - eyeY), calm), ry = head.yaw + o.yaw, rp = head.pitch + o.pitch;
       if (o.step) steps.play(o.step);
-      ray.direction.y = 1; lens.eye(!!drop(feet.x, eyeY + EYE + 0.1, feet.z), dt); ray.direction.y = -1;
+      if (!acts) { ray.direction.y = 1; lens.eye(!!drop(feet.x, eyeY + EYE + 0.1, feet.z), dt); ray.direction.y = -1; }
       camera.position.set(feet.x + o.x * c, eyeY + EYE + o.y, feet.z - o.x * s);
       rate.yaw = (ry - camera.rotation.y) / dt; rate.pitch = (rp - camera.rotation.x) / dt;
       camera.rotation.set(rp, ry, o.roll, 'YXZ');
@@ -141,6 +144,9 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
       const amp = still ? 0 : Math.min(speed / WALK, 1.3) * 0.016;
       camera.position.set(feet.x + Math.cos(stride / 2) * amp * 0.7 * c, eyeY + EYE + Math.sin(stride) * amp, feet.z - Math.cos(stride / 2) * amp * 0.7 * s);
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    }
+    if (acts) {                                          // eyes: the garden is much brighter than the room
+      acts.step(dt); const z = renderer.toneMappingExposure, t = bright * (feet.z > 0.25 ? data.lit.outside : 1.4); if (Math.abs(t - z) > 0.004) { renderer.toneMappingExposure += (t - z) * (1 - Math.exp(-dt * 2.2)); idle = 0; }
     }
     lastDt = dt; world.children[0].position.copy(camera.position);
     // standing still: the movement fades out and drawing stops, so the phone stays cool
@@ -183,12 +189,12 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   function enter() {
     api.on = true; ratio = renderer.getPixelRatio(); slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; vx = vz = fall = 0;
     scene.add(world); ui.classList.remove('hidden'); hint.classList.remove('gone'); document.body.classList.add('isWalk'); document.activeElement?.blur?.();
-    hint.textContent = document.body.classList.contains('mode-mobile') ? 'Left thumb: walk. Drag anywhere else: look around.' : 'W A S D: walk. Shift: faster. Drag: look around.';
-    EV.forEach(([t, n, f]) => t.addEventListener(n, f)); setCam(cam); steps.start();
+    hint.textContent = document.body.classList.contains('mode-mobile') ? acts ? 'Left thumb: walk. Drag: look. Point the dot at the TV, door, wall or chairs.' : 'Left thumb: walk. Drag anywhere else: look around.' : acts ? 'W A S D: walk. Drag: look. Point the dot at things, press E.' : 'W A S D: walk. Shift: faster. Drag: look around.';
+    EV.forEach(([t, n, f]) => t.addEventListener(n, f)); setCam(cam); steps.start(); acts?.start(); setTimeout(() => hint.classList.add('gone'), 7000);
   }
   function exit() {
     if (!api.on) return;
-    api.on = false; EV.forEach(([t, n, f]) => t.removeEventListener(n, f)); keys.clear(); letGo(); look.id = null; steps.stop(); lens.free(); renderer.setRenderTarget(null);
+    api.on = false; EV.forEach(([t, n, f]) => t.removeEventListener(n, f)); keys.clear(); letGo(); look.id = null; steps.stop(); acts?.stop(); renderer.toneMappingExposure = bright; lens.free(); renderer.setRenderTarget(null);
     scene.remove(world); ui.classList.add('hidden'); document.body.classList.remove('isWalk');
     if (renderer.getPixelRatio() !== ratio) { renderer.setPixelRatio(ratio); renderer.setSize(window.innerWidth, window.innerHeight, false); }
     onExit();

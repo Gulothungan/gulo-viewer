@@ -205,7 +205,7 @@ async function load() {
   if (!gltf) { status.textContent = 'Could not load the model.'; return; }
   model = gltf.scene;
   let litSky = null;
-  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = (await (await import('./lit.js?v=1')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
+  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = (await (await import('./lit.js?v=3')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
   scene.add(model);
   bounds.setFromObject(model);
   radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.01);
@@ -294,7 +294,7 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=8')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=11')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();

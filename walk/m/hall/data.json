@@ -79,12 +79,19 @@
   "yaw": 1.95
  },
  "lit": {
-  "max": 4.0,
+  "max": 6.5,
+  "lamp": [
+   1.0,
+   0.955,
+   0.885
+  ],
   "light": {
    "A": "lightA.webp",
-   "B": "lightB.webp"
+   "B": "lightB.webp",
+   "M": "lightM.webp"
   },
   "env": "env.webp",
+  "envDay": "envday.webp",
   "box": [
    [
     0,
@@ -113,6 +120,84 @@
    "low": -4,
    "high": 41
   },
-  "exposure": 1.93
+  "exposure": 1.93,
+  "outside": 0.5
+ },
+ "acts": {
+  "room": [
+   0,
+   -4.6,
+   6.2,
+   0
+  ],
+  "floor": "m/hall/floor",
+  "shadow": "m/hall/shadow.webp",
+  "shadows": [
+   "chair1",
+   "chair2",
+   "side",
+   "round"
+  ],
+  "tv": [
+   "m/hall/views/tv0.jpg",
+   "m/hall/views/tv1.jpg",
+   "m/hall/views/tv2.jpg"
+  ],
+  "move": {
+   "chair1": {
+    "name": "Chair",
+    "r": 0.37
+   },
+   "chair2": {
+    "name": "Chair",
+    "r": 0.37
+   },
+   "side": {
+    "name": "Side table",
+    "r": 0.2
+   },
+   "round": {
+    "name": "Round table",
+    "r": 0.29
+   }
+  },
+  "lights": [
+   {
+    "min": [
+     4.58,
+     1.1,
+     -4.62
+    ],
+    "max": [
+     4.78,
+     1.35,
+     -4.55
+    ]
+   },
+   {
+    "min": [
+     4.3,
+     1.25,
+     -0.92
+    ],
+    "max": [
+     4.8,
+     1.62,
+     -0.4
+    ]
+   },
+   {
+    "min": [
+     5.85,
+     1.1,
+     -2.95
+    ],
+    "max": [
+     6.2,
+     1.4,
+     -2.6
+    ]
+   }
+  ]
  }
 }

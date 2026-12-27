@@ -59,7 +59,7 @@ export function createLens(renderer, phone, hdr) {
 
 // The head and chest of a walking person. Angles in radians, distances in metres.
 export function createBody(still) {
-  const D = Math.PI / 180, o = { x: 0, y: 0, yaw: 0, pitch: 0, roll: 0, step: 0 };
+  const D = Math.PI / 180, MILD = .55, o = { x: 0, y: 0, yaw: 0, pitch: 0, roll: 0, step: 0 };
   let phase = 0, time = 0, amp = 0, lean = 0, dip = 0, dipV = 0, last = 0;
   const wander = (t, s) => Math.sin(t * 1.13 + s) * .5 + Math.sin(t * 2.71 + s * 2.3) * .3 + Math.sin(t * 5.3 + s * 4.1) * .2;
   return {
@@ -76,6 +76,7 @@ export function createBody(still) {
       o.roll = q * (-s * 1.3 * D * amp + wander(time, 1) * calm * .45 * D * (1 + amp) + lean);
       o.yaw = q * (Math.sin(phase + .6) * .75 * D * amp + wander(time * .8, 7) * calm * .5 * D * (1 + amp * .6));
       o.pitch = q * (-Math.cos(phase * 2 + .5) * .5 * D * amp + dip * 1.1 + (wander(time * .9, 3) * .4 + Math.sin(time * 1.5) * .15) * calm * D);
+      for (const k of ['x', 'y', 'roll', 'yaw', 'pitch']) o[k] *= MILD;      // much calmer than a real chest camera
       return o;
     },
   };
