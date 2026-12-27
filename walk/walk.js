@@ -2,7 +2,7 @@
 // Left thumb = joystick, any other drag = look. Computer: W A S D / arrow keys + mouse drag.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { createLens, createBody, createSteps } from './bodycam.js?v=6';
+import { createLens, createBody, createSteps } from './bodycam.js?v=8';
 import { createActs } from './act.js?v=4';
 import { createMap } from './map.js?v=1';
 
@@ -76,7 +76,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const keys = new Set(), stick = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
   let yaw = 0, pitch = 0, fall = 0, eyeY = 0, stride = 0, speed = 0, vx = 0, vz = 0, slow = 0, ratio = 0;
   const lens = createLens(renderer, phone, !!data.lit), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
-  const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, seenYaw = 0, seenPitch = 0;
+  const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, rest = false, seenYaw = 0, seenPitch = 0;
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
   const acts = data.acts ? createActs({ scene, model, data, camera, bvh, base: w.start?.[1] ?? base, feet, wake: () => { idle = 0; } }) : null, bright = renderer.toneMappingExposure; api.acts = acts;
@@ -118,7 +118,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   }
 
   function step(dt) {
-    if (cam && idle < 2.6 && lens.late(dt)) setCam(false);
+    if (cam && idle < 1.9 && lens.late(dt)) setCam(false);
     if (!cam && dt > 0.026 && ++slow > 40 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(window.innerWidth, window.innerHeight, false); }
     dt = Math.min(dt, 0.05);
     const k = (...c) => c.some((x) => keys.has(x));
@@ -158,10 +158,10 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     // standing still: the movement fades out and drawing stops, so the phone stays cool
     const busy = len > 0 || speed > 0.03 || fall > 0 || Math.abs(yaw - seenYaw) + Math.abs(pitch - seenPitch) > 1e-4 || Math.abs(eyeY - feet.y) > 0.002;
     seenYaw = yaw; seenPitch = pitch; idle = busy ? 0 : idle + dt; calm += ((idle > 0.8 ? 0 : 1) - calm) * (1 - Math.exp(-dt * 3));
-    return idle < 2.6;
+    const was = rest; rest = idle >= 1.9; return !rest || !was;
   }
 
-  function render() { if (cam) lens.render(scene, camera, lastDt, rate); else renderer.render(scene, camera); }
+  function render() { if (cam) lens.render(scene, camera, lastDt, rate, rest); else renderer.render(scene, camera); }
   function setCam(v) {
     cam = v; idle = 0; btnCam.setAttribute('aria-pressed', v); world.children[0].material.uniforms.bright.value = v ? 1.25 : 1;
     head.yaw = yaw; head.pitch = pitch; head.vy = head.vp = 0; camera.rotation.set(pitch, yaw, 0, 'YXZ'); lens.reset(); fit();
@@ -194,7 +194,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   ];
 
   function enter() {
-    api.on = true; ratio = renderer.getPixelRatio(); slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; vx = vz = fall = 0;
+    api.on = true; ratio = renderer.getPixelRatio(); const sharp = Math.min(window.devicePixelRatio || 1, 2); if (sharp > ratio) { renderer.setPixelRatio(sharp); renderer.setSize(window.innerWidth, window.innerHeight, false); } slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; vx = vz = fall = 0;
     scene.add(world); ui.classList.remove('hidden'); hint.classList.remove('gone'); document.body.classList.add('isWalk'); document.activeElement?.blur?.();
     hint.textContent = document.body.classList.contains('mode-mobile') ? acts ? 'Left thumb: walk. Drag: look. Point the dot at the TV, door, wall or chairs.' : 'Left thumb: walk. Drag anywhere else: look around.' : acts ? 'W A S D: walk. Drag: look. Point the dot at things, press E.' : 'W A S D: walk. Shift: faster. Drag: look around.';
     EV.forEach(([t, n, f]) => t.addEventListener(n, f)); setCam(cam); steps.start(); acts?.start(); setTimeout(() => hint.classList.add('gone'), 7000);

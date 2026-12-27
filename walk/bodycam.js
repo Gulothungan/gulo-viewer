@@ -1,5 +1,4 @@
-// Body-camera look for Walk mode: wide curved lens, soft dark corners, colour fringe, motion blur,
-// auto exposure, fine grain; and the movement of a camera worn by a walking person.
+// Body-camera look for Walk mode: wide curved lens, soft dark corners, crisp edges, auto exposure; and the movement of a camera worn by a walking person.
 // Numbers measured on body-camera game footage: 1 stride (2 steps) a second, roll 1 to 2.5 deg a stride.
 import * as THREE from 'three';
 
@@ -8,47 +7,53 @@ const QUAD = new THREE.PlaneGeometry(2, 2), CAM = new THREE.OrthographicCamera(-
 const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
 export function createLens(renderer, phone, hdr) {
-  // Phones first: an 8-bit picture with a fixed number of pixels, one light pass, and smaller steps when frames come late.
-  const size = new THREE.Vector2(), LEVEL = [1, .8, .64, .5], BUDGET = phone ? 620e3 : 2.6e6;
-  let rt = null, level = 0, wait = 0, sum = 0, n = 0, light = 1;
+  // Phones first: the picture starts at a size every phone can draw, grows while frames come on time, and shrinks for good when they come late.
+  const size = new THREE.Vector2(), PIXELS = phone ? [430e3, 640e3, 950e3, 1300e3, 1700e3] : [1e6, 1.6e6, 2.6e6, 3.6e6], KEY = 'guloWalkSize', today = Math.floor(Date.now() / 864e5);
+  let top = PIXELS.length - 1, rt = null, wait = 0, sum = 0, n = 0, slow = 0, good = 0, light = 1;
+  try { const [s, day] = (localStorage.getItem(KEY) || '').split(':').map(Number); if (day === today) top = Math.min(top, s); } catch { /* private window */ }
+  let level = Math.min(2, top);
   const scene = new THREE.Scene(), quad = new THREE.Mesh(QUAD); quad.frustumCulled = false; scene.add(quad);
-  const U = { t: { value: null }, aspect: { value: 1 }, turn: { value: new THREE.Vector2() }, lag: { value: new THREE.Vector2() }, time: { value: 0 }, light: { value: 1 } };
+  const U = { t: { value: null }, aspect: { value: 1 }, px: { value: new THREE.Vector2() }, lag: { value: new THREE.Vector2() }, time: { value: 0 }, light: { value: 1 } };
   quad.material = new THREE.ShaderMaterial({
     uniforms: U, vertexShader: VERT, depthTest: false, depthWrite: false,
-    fragmentShader: `uniform sampler2D t; uniform float aspect, time, light; uniform vec2 turn, lag; varying vec2 u;
+    fragmentShader: `uniform sampler2D t; uniform float aspect, time, light; uniform vec2 lag, px; varying vec2 u;
+      vec3 at(vec2 p){ vec3 c = texture2D(t, p).rgb; return c / (1. + max(c.r, max(c.g, c.b))); }
       void main(){
         vec2 d = vec2(aspect, 1.) / length(vec2(aspect, 1.)), q = (u * 2. - 1.) * d; float r2 = dot(q, q);
-        vec2 p = q * ${(1 - CURVE).toFixed(3)} + q * r2 * ${CURVE.toFixed(3)}, f = q * r2 * .0035;      // gentle curve, 1 at the corner
-        float n = fract(sin(dot(gl_FragCoord.xy + time * 61., vec2(12.9898, 78.233))) * 43758.5453);
-        vec2 m = turn * (n * .33);
-        vec3 a = texture2D(t, (p - f - turn * .5 + m) / d * .5 + .5).rgb, b = texture2D(t, (p - turn * .17 + m) / d * .5 + .5).rgb, c = texture2D(t, (p + f + turn * .17 + m) / d * .5 + .5).rgb;
-        vec3 o = vec3(a.r * .6 + b.r * .4, a.g * .25 + b.g * .5 + c.g * .25, c.b * .6 + b.b * .4);
+        vec2 p = (q * ${(1 - CURVE).toFixed(3)} + q * r2 * ${CURVE.toFixed(3)}) / d * .5 + .5;      // gentle curve, 1 at the corner
+        // edges made crisp again after the curve; never brighter or darker than what is beside them
+        vec3 e = at(p), a = at(p + vec2(px.x, 0.)), b = at(p - vec2(px.x, 0.)), c = at(p + vec2(0., px.y)), f = at(p - vec2(0., px.y));
+        vec3 lo = min(e, min(min(a, b), min(c, f))), hi = max(e, max(max(a, b), max(c, f)));
+        vec3 o = clamp(e + (e * 4. - a - b - c - f) * .22, lo, hi); o /= max(1. - max(o.r, max(o.g, o.b)), .004);
         o *= light;
-        q += lag; o *= 1. - .85 * smoothstep(.78, 1.12, dot(q, q));
+        q += lag; o *= 1. - .6 * smoothstep(.82, 1.15, dot(q, q));
         gl_FragColor = vec4(o, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragColor.rgb += (n - .5) * .022;
+        gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + time * 61., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .006;      // only enough to hide bands
       }`,
   });
   return {
     get level() { return level; }, get light() { return light; }, get size() { return rt ? [rt.width, rt.height] : null; },
     fov(w, h) { return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(h > w ? TALL : HALF) * h / Math.hypot(w, h))); },
-    reset() { wait = 30; sum = n = 0; },
-    late(dt) {                                             // real time between frames: 24 late frames make the picture one size smaller
+    reset() { wait = 30; sum = n = slow = good = 0; },
+    late(dt) {                                             // real time between frames, looked at 24 at a time
       if (wait-- > 0 || dt > .25) return false;
-      sum += dt; if (++n < 24) return false;
-      const slow = sum / n > .024; sum = n = 0; if (!slow) return false;
-      wait = 12; if (level < LEVEL.length - 1) { level++; return false; }
-      return true;                                         // still late at the smallest size: the lens has to go
+      sum += dt; if (dt > .024) slow++; if (++n < 24) return false;
+      const mean = sum / n, late = slow > 13; sum = n = slow = 0;      // one hiccup is not a slow phone
+      if (late) {
+        good = 0; wait = 12; if (!level) return true;      // still late at the smallest size: the lens has to go
+        top = --level; try { localStorage.setItem(KEY, top + ':' + today); } catch { /* private window */ } return false;
+      }
+      if (mean < .0185 && level < top && ++good > 2) { good = 0; level++; wait = 12; }
+      return false;
     },
-    render(world, camera, dt, rate) {
-      renderer.getDrawingBufferSize(size); const k = Math.min(phone ? 1 : 1.2, Math.sqrt(BUDGET / (size.x * size.y))) * LEVEL[level], w = Math.round(size.x * k), h = Math.round(size.y * k);
-      if (!rt || rt.width !== w || rt.height !== h) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { samples: phone ? 2 : 4 }); if (hdr) { rt.texture.type = THREE.HalfFloatType; rt.texture.format = THREE.RGBFormat; rt.texture.internalFormat = 'R11F_G11F_B10F'; } else rt.texture.colorSpace = THREE.SRGBColorSpace; }
-      const c = THREE.MathUtils.clamp, f = 0.010 / HALF;     // shutter time: how far the view turns while it is open
+    render(world, camera, dt, rate, rest) {             // rest: standing still, one last picture with everything the screen can show
+      renderer.getDrawingBufferSize(size); const k = Math.min(1.2, Math.sqrt((rest ? PIXELS[PIXELS.length - 1] : PIXELS[level]) / (size.x * size.y))), w = Math.round(size.x * k), h = Math.round(size.y * k);
+      if (!rt || rt.width !== w || rt.height !== h || rt.samples !== (rest || !phone ? 4 : 2)) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { samples: rest || !phone ? 4 : 2 }); wait = Math.max(wait, 6); if (hdr) { rt.texture.type = THREE.HalfFloatType; rt.texture.format = THREE.RGBFormat; rt.texture.internalFormat = 'R11F_G11F_B10F'; } else rt.texture.colorSpace = THREE.SRGBColorSpace; }
+      const c = THREE.MathUtils.clamp;
       renderer.setRenderTarget(rt); renderer.render(world, camera); renderer.setRenderTarget(null);
-      U.t.value = rt.texture; U.aspect.value = size.x / size.y; U.time.value = (U.time.value + dt) % 10; U.light.value = light;
-      U.turn.value.set(c(rate.yaw * f, -.06, .06), c(-rate.pitch * f, -.06, .06));
+      U.t.value = rt.texture; U.px.value.set(1 / w, 1 / h); U.aspect.value = size.x / size.y; U.time.value = (U.time.value + dt) % 10; U.light.value = light;
       U.lag.value.x += (c(rate.yaw * .012, -.03, .03) - U.lag.value.x) * Math.min(1, dt * 8); U.lag.value.y += (c(-rate.pitch * .012, -.03, .03) - U.lag.value.y) * Math.min(1, dt * 8);
       renderer.render(scene, CAM);
     },

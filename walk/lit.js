@@ -54,7 +54,7 @@ export async function lightRoom(model, base, lit, renderer, scene) {
     const m = o.material, u = m.userData;
     if (u.tint) m.color.setRGB(...u.tint, THREE.LinearSRGBColorSpace);
     if (u.emit) { const on = new THREE.Color().setRGB(...u.tint.map((c) => c * u.emit), THREE.LinearSRGBColorSpace), off = new THREE.Color().setRGB(...u.tint.map((c) => c * .45), THREE.LinearSRGBColorSpace); o.material = new THREE.MeshBasicMaterial({ color: on.clone() }); glow.push([o.material.color, off, on, /gbulb/.test(m.name)]); return; }
-    if (m.map) m.map.anisotropy = 4;
+    if (m.map) m.map.anisotropy = /floor|rug|teak|oak/.test(m.name) ? 8 : 4;
     m.envMap = blurred[0].texture; m.envMapIntensity = 1; shiny.push(m);
     const kind = u.lm || 'E'; const pic1 = { A, B, M }[kind]; if (pic1) m.lightMap = pic1;
     if (kind === 'E') o.renderOrder = 2;
