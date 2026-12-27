@@ -52,7 +52,7 @@ export function createLens(renderer, phone) {
       U.lag.value.x += (c(rate.yaw * .012, -.03, .03) - U.lag.value.x) * Math.min(1, dt * 8); U.lag.value.y += (c(-rate.pitch * .012, -.03, .03) - U.lag.value.y) * Math.min(1, dt * 8);
       renderer.render(scene, CAM);
     },
-    eye(dark, dt) { light += ((dark ? 1.35 : 1) - light) * (1 - Math.exp(-dt * 1.8)); },      // eyes getting used to the shade under a roof
+    eye(dark, dt) { light += ((dark ? 1.15 : 1) - light) * (1 - Math.exp(-dt * 1.8)); },      // eyes getting used to the shade under a roof
     free() { rt?.dispose(); rt = null; },
   };
 }
