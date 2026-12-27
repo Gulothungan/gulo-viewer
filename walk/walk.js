@@ -2,9 +2,9 @@
 // Left thumb = joystick, any other drag = look. Computer: W A S D / arrow keys + mouse drag.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { createLens, createBody, createSteps } from './bodycam.js?v=2';
+import { createLens, createBody, createSteps } from './bodycam.js?v=3';
 
-const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.7, RUN = 3.2;      // metres, metres per second
+const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function solid(model) {
@@ -51,6 +51,12 @@ function outdoors(y, c) {
 }
 
 export function createWalk({ scene, camera, canvas, model, bounds, renderer, data, onExit }) {
+  const phone = document.body.classList.contains('mode-mobile') || window.matchMedia('(pointer: coarse)').matches;
+  if (phone && navigator.deviceMemory <= 4) model.traverse((o) => {            // small phones: 4K pictures use too much memory
+    const m = o.material?.map; if (!m?.image || m.image.width <= 2048) return;
+    const c = document.createElement('canvas'); c.width = 2048; c.height = Math.round(2048 * m.image.height / m.image.width);
+    c.getContext('2d').drawImage(m.image, 0, 0, c.width, c.height); m.dispose(); m.image.close?.(); m.source = new THREE.Source(c); m.needsUpdate = true;
+  });
   const bvh = solid(model), ui = document.getElementById('walkUi'), pad = document.getElementById('walkPad'), knob = document.getElementById('walkKnob'), hint = document.getElementById('walkHint');
   const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   const drop = (x, y, z) => { ray.origin.set(x, y, z); return bvh.raycastFirst(ray, THREE.DoubleSide); };
@@ -67,9 +73,9 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const feet = new THREE.Vector3(), seg = new THREE.Line3(), box = new THREE.Box3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   const keys = new Set(), stick = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
   let yaw = 0, pitch = 0, fall = 0, eyeY = 0, stride = 0, speed = 0, vx = 0, vz = 0, slow = 0, ratio = 0;
-  const lens = createLens(renderer), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
-  const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016;
-  const api = { on: false, feet, step, render, steps, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
+  const lens = createLens(renderer, phone), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
+  const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, seenYaw = 0, seenPitch = 0;
+  const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
   function fit() { camera.fov = cam ? lens.fov(window.innerWidth, window.innerHeight) : window.innerWidth < window.innerHeight ? 78 : 62; camera.updateProjectionMatrix(); }
 
@@ -104,8 +110,9 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   }
 
   function step(dt) {
+    if (cam && idle < 2.6 && lens.late(dt)) setCam(false);
+    if (!cam && dt > 0.026 && ++slow > 40 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(window.innerWidth, window.innerHeight, false); }
     dt = Math.min(dt, 0.05);
-    if (dt > 0.034 && ++slow > 40 && renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); renderer.setSize(window.innerWidth, window.innerHeight, false); }
     const k = (...c) => c.some((x) => keys.has(x));
     let ix = stick.x + (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0), iy = stick.y + (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
     const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
@@ -124,8 +131,9 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
         if (still) { head.yaw = yaw; head.pitch = pitch; break; }
         head.vy += ((yaw - head.yaw) * 420 - head.vy * 30) * h; head.yaw += head.vy * h; head.vp += ((pitch - head.pitch) * 420 - head.vp * 30) * h; head.pitch += head.vp * h;
       }
-      const o = body.move(dt, speed, head.vy, Math.max(0, feet.y - eyeY)), ry = head.yaw + o.yaw, rp = head.pitch + o.pitch;
-      if (o.step) steps.play(feet.y <= base + 0.005 && !drop(feet.x, feet.y + STEP, feet.z) ? 'grass' : 'tile', o.step);
+      const o = body.move(dt, speed, head.vy, Math.max(0, feet.y - eyeY), calm), ry = head.yaw + o.yaw, rp = head.pitch + o.pitch;
+      if (o.step) steps.play(o.step);
+      ray.direction.y = 1; lens.eye(!!drop(feet.x, eyeY + EYE + 0.1, feet.z), dt); ray.direction.y = -1;
       camera.position.set(feet.x + o.x * c, eyeY + EYE + o.y, feet.z - o.x * s);
       rate.yaw = (ry - camera.rotation.y) / dt; rate.pitch = (rp - camera.rotation.x) / dt;
       camera.rotation.set(rp, ry, o.roll, 'YXZ');
@@ -134,13 +142,16 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
       camera.position.set(feet.x + Math.cos(stride / 2) * amp * 0.7 * c, eyeY + EYE + Math.sin(stride) * amp, feet.z - Math.cos(stride / 2) * amp * 0.7 * s);
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
-    lastDt = dt;
-    world.children[0].position.copy(camera.position);
+    lastDt = dt; world.children[0].position.copy(camera.position);
+    // standing still: the movement fades out and drawing stops, so the phone stays cool
+    const busy = len > 0 || speed > 0.03 || fall > 0 || Math.abs(yaw - seenYaw) + Math.abs(pitch - seenPitch) > 1e-4 || Math.abs(eyeY - feet.y) > 0.002;
+    seenYaw = yaw; seenPitch = pitch; idle = busy ? 0 : idle + dt; calm += ((idle > 0.8 ? 0 : 1) - calm) * (1 - Math.exp(-dt * 3));
+    return idle < 2.6;
   }
 
   function render() { if (cam) lens.render(scene, camera, lastDt, rate); else renderer.render(scene, camera); }
   function setCam(v) {
-    cam = v; btnCam.setAttribute('aria-pressed', v); world.children[0].material.uniforms.bright.value = v ? 1.7 : 1;
+    cam = v; idle = 0; btnCam.setAttribute('aria-pressed', v); world.children[0].material.uniforms.bright.value = v ? 1.25 : 1;
     head.yaw = yaw; head.pitch = pitch; head.vy = head.vp = 0; camera.rotation.set(pitch, yaw, 0, 'YXZ'); lens.reset(); fit();
   }
 

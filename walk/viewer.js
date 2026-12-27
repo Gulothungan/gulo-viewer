@@ -292,7 +292,7 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=5')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=6')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();
@@ -376,7 +376,7 @@ function updateMeasureVisuals() {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
-  if (walk?.on) { walk.step(dt); dirty = true; }
+  if (walk?.on) { if (walk.step(dt)) dirty = true; }
   else { stepTween(dt); controls.update(); } // fires 'change' (→ invalidate) while moving or damping
   if (!dirty) return;
   dirty = false;
