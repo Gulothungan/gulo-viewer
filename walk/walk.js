@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createLens, createBody, createSteps } from './bodycam.js?v=11';
-import { createActs } from './act.js?v=5';
-import { createMap } from './map.js?v=1';
+import { createActs } from './act.js?v=6';
+import { createHouseActs } from './houseact.js?v=1';
+import { createMap } from './map.js?v=3';
 
 const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,7 +60,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     const c = document.createElement('canvas'); c.width = 2048; c.height = Math.round(2048 * m.image.height / m.image.width);
     c.getContext('2d').drawImage(m.image, 0, 0, c.width, c.height); m.dispose(); m.image.close?.(); m.source = new THREE.Source(c); m.needsUpdate = true;
   });
-  const bvh = solid(model), ui = document.getElementById('walkUi'), pad = document.getElementById('walkPad'), knob = document.getElementById('walkKnob'), hint = document.getElementById('walkHint');
+  const hs = data.solid, bvh = hs ? new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(hs.pos, 3))) : solid(model), ui = document.getElementById('walkUi'), pad = document.getElementById('walkPad'), knob = document.getElementById('walkKnob'), hint = document.getElementById('walkHint');
   const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   const drop = (x, y, z) => { ray.origin.set(x, y, z); return bvh.raycastFirst(ray, THREE.DoubleSide); };
   // Floor under the feet: second lowest of five rays, so a thin rail or bar is never taken for a step
@@ -79,10 +80,10 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, rest = false, beat = 0, seenYaw = 0, seenPitch = 0;
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
-  const acts = data.acts ? createActs({ scene, model, data, camera, bvh, base: w.start?.[1] ?? base, feet, wake: () => { idle = 0; } }) : null, bright = renderer.toneMappingExposure; api.acts = acts;
-  const plan = document.getElementById('walkMap'), light = [document.getElementById('walkDay'), document.getElementById('walkNight')], map = acts ? createMap({ model, canvas: plan, room: data.acts.plan || data.acts.room, skip: (o) => !!(o.userData.act || o.parent?.userData.act) || /^(V|W)$/.test(o.material.userData.lm) || o.material.vertexColors, moving: acts.round }) : null;
+  const acts = data.acts ? (hs ? createHouseActs : createActs)({ solid: hs, scene, model, data, camera, bvh, base: w.start?.[1] ?? base, feet, wake: () => { idle = 0; } }) : null, bright = data.lit?.exposure || renderer.toneMappingExposure; api.acts = acts;
+  const plan = document.getElementById('walkMap'), light = [document.getElementById('walkDay'), document.getElementById('walkNight')], map = acts ? createMap({ model, canvas: plan, room: data.acts.plan || data.acts.room, skip: (o) => !!(o.userData.act || o.parent?.userData.act) || /^(V|W)$/.test(o.material.userData.lm) || o.material.vertexColors, moving: acts.round, out: data.acts.out, soup: hs?.pos, levels: data.acts.levels }) : null;
   hint.classList.toggle('byMap', !!acts); for (const e of [plan, light[0].parentElement]) e.classList.toggle('hidden', !acts);
-  const tone = (n) => bright * (feet.z > 0.25 ? data.lit.outside * (1 - n) + 2.5 * n : 1.4 * (1 - n) + 1.95 * n);
+  const h = data.lit?.house, tone = (n) => bright * ((hs ? acts.here < 1 : h ? feet.z > h[3] || feet.x < h[0] || feet.x > h[2] : feet.z > 0.25) ? data.lit.outside * (1 - n) + 2.5 * n : 1.4 * (1 - n) + 1.95 * n);
   function setLight(n) { const L = acts.lit; L.nto = n; L.to = 1; idle = 0; light.forEach((b, i) => { b.setAttribute('aria-pressed', i === n); b.blur(); }); }
 
   function fit() { camera.fov = cam ? lens.fov(window.innerWidth, window.innerHeight) : window.innerWidth < window.innerHeight ? 92 : 66; camera.updateProjectionMatrix(); }
@@ -152,7 +153,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     }
     if (acts) {                                          // eyes: the garden is much brighter than the room
       acts.step(dt); const z = renderer.toneMappingExposure, t = tone(acts.lit.nto); if (Math.abs(t - z) > 0.004) { renderer.toneMappingExposure += (t - z) * (1 - Math.exp(-dt * 2.2)); idle = 0; }
-      if (++beat % 5 === 0) map.step(feet.x, feet.z, yaw);
+      if (++beat % 5 === 0) map.step(feet.x, feet.z, yaw, hs ? data.acts.levels.reduce((k, y, i) => (feet.y > y - 1.2 ? i : k), 0) : 0);
     }
     lastDt = dt; world.children[0].position.copy(camera.position);
     // standing still: the movement fades out and drawing stops, so the phone stays cool
@@ -194,7 +195,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   ];
 
   function enter() {
-    api.on = true; ratio = renderer.getPixelRatio(); slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; vx = vz = fall = 0;
+    api.on = true; ratio = renderer.getPixelRatio(); slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; if (acts) renderer.toneMappingExposure = tone(acts.lit.nto); vx = vz = fall = 0;
     scene.add(world); ui.classList.remove('hidden'); hint.classList.remove('gone'); document.body.classList.add('isWalk'); document.activeElement?.blur?.();
     hint.textContent = document.body.classList.contains('mode-mobile') ? acts ? 'Left thumb: walk. Drag: look. Point the dot at the TV, door, wall or chairs.' : 'Left thumb: walk. Drag anywhere else: look around.' : acts ? 'W A S D: walk. Drag: look. Point the dot at things, press E.' : 'W A S D: walk. Shift: faster. Drag: look around.';
     EV.forEach(([t, n, f]) => t.addEventListener(n, f)); setCam(cam); steps.start(); acts?.start(); setTimeout(() => hint.classList.add('gone'), 7000);
@@ -202,7 +203,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   function warm() {                                      // one hidden picture: shaders, textures and buffers are ready before the first step
     const p = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, z = renderer.toneMappingExposure, hid = [];
     model.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; hid.push(o); } });
-    camera.position.set(start[0], start[1] + EYE, start[2]); camera.rotation.set(0, w.yaw ?? 0, 0, 'YXZ'); fit(); acts?.warm(renderer, true);
+    camera.position.set(start[0], start[1] + EYE, start[2]); camera.updateMatrixWorld(); camera.rotation.set(0, w.yaw ?? 0, 0, 'YXZ'); fit(); acts?.warm(renderer, true);
     lens.render(scene, camera, 0.016, rate, true); lens.render(scene, camera, 0.016, rate, false);
     acts?.warm(renderer, false); for (const o of hid) o.frustumCulled = true; camera.position.copy(p); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); renderer.toneMappingExposure = z;
   }

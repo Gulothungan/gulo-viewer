@@ -11,6 +11,7 @@ const NAME = { wall: 'Wall', accent: 'Feature wall', sofa: 'Sofa', floor: 'Floor
 const lin = (h) => new THREE.Color().setStyle('#' + h);
 
 export function createActs({ scene, model, data, camera, bvh, base, feet, wake }) {
+  if (data.acts.y !== undefined) base = data.acts.y;      // floor of the rooms, when the walk starts lower down in the yard
   const lit = model.userData.lit, A = data.acts, ui = document.getElementById('walkAct'), nameEl = document.getElementById('walkActName'), go = document.getElementById('walkActGo'), alt = document.getElementById('walkActAlt'), row = document.getElementById('walkSwatches'), dot = document.getElementById('walkDot');
   const parts = {}, mats = {}, box = new THREE.Box3(), ray = new THREE.Ray(), ry = new THREE.Ray(), v = new THREE.Vector3(), inv = new THREE.Matrix4(), hit = new THREE.Vector3();
   model.updateWorldMatrix(true, true);
@@ -33,6 +34,7 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
     tv: { name: 'TV', far: 6.2, text: () => (tv.on ? 'Turn off' : 'Turn on'), use: () => tv.set(!tv.on) },
     fan: { name: 'Fan', far: 4, text: () => (parts.fan.to ? 'Turn off' : 'Turn on'), use: () => { parts.fan.to = parts.fan.to ? 0 : 1; } },
     door: { name: 'Door', far: 2.6, text: () => (parts.door.to ? 'Close' : 'Open'), use: () => { parts.door.to = parts.door.to ? 0 : 1; } },
+    main: { name: 'Main door', far: 2.8, text: () => (parts.main.to ? 'Close' : 'Open'), use: () => { parts.main.to = parts.main.to ? 0 : 1; } },
     window: { name: 'Glass door', far: 3, text: () => (parts.window.to ? 'Close' : 'Open'), use: () => { parts.window.to = parts.window.to ? 0 : 1; } },
     lights: { name: 'Lights', far: 3.4, text: () => (lit.to ? 'Turn off' : 'Turn on'), use: () => { lit.to = lit.to ? 0 : 1; } },
     sofa: { name: 'Sofa', far: 3, text: () => 'Change colour', use: () => open('sofa') },
@@ -136,8 +138,8 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
     stop() { if (lit.n !== lit.nto || lit.k !== lit.to) { lit.n = lit.nto; lit.k = lit.to; lit.set(lit.k); tv.dim(lit.n); } held = target = null; show(); shut(); go.removeEventListener('click', use); alt.removeEventListener('click', rotate); window.removeEventListener('keydown', key); dot.classList.add('hidden'); },
     step(dt) {
       const D = parts.door, W = parts.window, F = parts.fan;
-      for (const [p, s] of [[D, .95], [W, 1.15]]) if (p.k !== p.to) { p.k = THREE.MathUtils.clamp(p.k + Math.sign(p.to - p.k) * dt / s, 0, 1); wake(); }
-      D.g.rotation.y = -ease(D.k) * 1.62; W.g.position.x = W.home.x + ease(W.k) * 1.29;
+      for (const [p, s] of [[D, .95], [W, 1.15], [parts.main, 1.2]]) if (p && p.k !== p.to) { p.k = THREE.MathUtils.clamp(p.k + Math.sign(p.to - p.k) * dt / s, 0, 1); wake(); }
+      D.g.rotation.y = -ease(D.k) * 1.62; if (parts.main) parts.main.g.rotation.y = -ease(parts.main.k) * 1.6; W.g.position.x = W.home.x + ease(W.k) * 1.29;
       if (F.k !== F.to) F.k = Math.abs(F.to - F.k) < .004 ? F.to : F.k + (F.to - F.k) * (1 - Math.exp(-dt * .9)); if (F.k) { spin = (spin + dt * F.k * 9.5) % (Math.PI * 2); F.g.rotation.y = spin; wake(); }
       if (lit.k !== lit.to) { lit.k = THREE.MathUtils.clamp(lit.k + Math.sign(lit.to - lit.k) * dt / .22, 0, 1); lit.set(lit.k); wake(); }
       if (lit.n !== lit.nto) { lit.n = THREE.MathUtils.clamp(lit.n + Math.sign(lit.nto - lit.n) * dt / 1.1, 0, 1); lit.set(lit.k); tv.dim(lit.n); wake(); }
@@ -148,6 +150,7 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
       for (const [k, t] of Object.entries(A.move)) { const g = parts[k].g.position, dx = feet.x - g.x, dz = feet.z - g.z, d = Math.hypot(dx, dz), r = t.r + .2; if (d < r && d > 1e-4) { feet.x += dx / d * (r - d); feet.z += dz / d * (r - d); } }
       const seg = (x0, z0, x1, z1, r) => { const ux = x1 - x0, uz = z1 - z0, t = THREE.MathUtils.clamp(((feet.x - x0) * ux + (feet.z - z0) * uz) / (ux * ux + uz * uz), 0, 1), dx = feet.x - x0 - ux * t, dz = feet.z - z0 - uz * t, d = Math.hypot(dx, dz); if (d < r && d > 1e-5) { feet.x += dx / d * (r - d); feet.z += dz / d * (r - d); } };
       const D = parts.door, a = D.g.rotation.y, W = parts.window.g.position; seg(D.home.x, D.home.z, D.home.x - .955 * Math.cos(a), D.home.z + .955 * Math.sin(a), .25); seg(W.x - .7, W.z, W.x + .7, W.z, .25);
+      const N = parts.main; if (N) { const q = N.g.rotation.y; seg(N.home.x, N.home.z, N.home.x - 1.09 * Math.cos(q), N.home.z + 1.09 * Math.sin(q), .25); }
     },
   };
 }

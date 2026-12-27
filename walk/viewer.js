@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +12,7 @@ if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) {
   status.textContent = 'Model link is not valid.';
   throw new Error('missing ?m=');
 }
-const base = `${id === 'hall' ? '' : '../'}m/${id}/`;
+const base = `${/^(hall|house)$/.test(id) ? '' : '../'}m/${id}/`;
 
 // ---------- Renderer / scene ----------
 const canvas = $('view');
@@ -67,7 +68,7 @@ let activeView = -1;
 
 // The view FOV applies to the SHORTER screen side, so the model keeps the same comfortable size
 // when the phone rotates between portrait and landscape.
-let baseFov = 60;
+let baseFov = 60, litSet = null, viewExp = 1;
 let walk = null;
 function applyFov() {
   if (walk?.on) { walk.fit(); return; }
@@ -162,6 +163,7 @@ buildViewMenu();
 
 function goTo(v, animate = true) {
   baseFov = v.fov || 60;
+  if (litSet) { viewExp = v.exposure || litSet.exposure || 1; renderer.toneMappingExposure = viewExp * (model?.userData.lit?.nto ? (viewExp < 1.2 ? 5 : 1.4) : 1); }      // outside views need less light
   applyFov();
   useCamera(!!v.ortho);
   const toPos = new THREE.Vector3().fromArray(v.position);
@@ -217,7 +219,7 @@ async function load() {
     const lite = weakPhone(); watchMemory();
     if (lite) {
       const l = data.lit, to = (u) => data.lite + u; data.small = true; data.model = to(data.model || 'model.glb');
-      l.env = to(l.env); l.envDay = to(l.envDay); for (const k in l.light) l.light[k] = to(l.light[k]); if (l.trees) l.trees.map = to(l.trees.map);
+      if (l.zones) for (const z of l.zones) z.env = to(z.env); else { l.env = to(l.env); l.envDay = to(l.envDay); } for (const k in l.light) l.light[k] = to(l.light[k]); if (l.trees) l.trees.map = to(l.trees.map);
       if (data.acts?.floor) data.acts.floor = data.acts.floor.replace(/[^/]*$/, (f) => to(f));
     } else canvas.addEventListener('webglcontextlost', () => { if (document.visibilityState === 'visible') { put(LITE, Date.now()); location.reload(); } });
     document.documentElement.dataset.quality = lite ? 'lite' : 'full';
@@ -226,13 +228,18 @@ async function load() {
   fillInfo(data);
   window.GuloGallery?.setup(data.gallery, base, data.title);
 
-  const gltf = await new GLTFLoader().loadAsync(base + (data.model || 'model.glb'), (e) => {
+  const gl = new GLTFLoader(); let boxes = null;
+  if (data.solid) {                                        // a whole house: packed model, and a plain shape of it for walking against
+    gl.setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/'));
+    boxes = fetch(base + data.solid).then((r) => r.arrayBuffer()).then((b) => { const n = new DataView(b).getUint32(0, true), q = new Int16Array(b, 4, n * 9), pos = new Float32Array(n * 9); for (let i = 0; i < pos.length; i++) pos[i] = q[i] / 1000; return { pos, code: new Uint8Array(b, 4 + n * 18) }; });
+  }
+  const gltf = await gl.loadAsync(base + (data.model || 'model.glb'), (e) => {
     if (e.total) status.textContent = `Loading model… ${Math.round((e.loaded / e.total) * 100)}%`;
   }).catch(() => null);
   if (!gltf) { status.textContent = 'Could not load the model.'; return; }
-  model = gltf.scene;
-  let litSky = null;
-  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = (await (await import('./lit.js?v=6')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
+  model = gltf.scene; if (boxes) data.solid = await boxes;
+  let litSky = null; litSet = data.lit || null;
+  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = data.lit.zones ? (await (await import('./house.js?v=1')).lightHouse(model, base, data.lit, renderer, scene)).sky : (await (await import('./lit.js?v=7')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
   scene.add(model);
   bounds.setFromObject(model);
   radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.01);
@@ -257,7 +264,7 @@ async function load() {
   else goTo(defaultView(), false);
   if (data.lit) {                                          // everything walk mode needs is made ready now, so nothing stops when the visitor taps Walk
     status.textContent = 'Opening the doors…'; await new Promise((r) => setTimeout(r, 30));
-    try { walk = (await import('./walk.js?v=19')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data, onExit: leaveWalk }); walk.warm(); resize(); invalidate(); } catch (e) { console.warn('[Gulo] Walk not ready', e); walk = null; }
+    try { walk = (await import('./walk.js?v=21')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data, onExit: leaveWalk }); walk.warm(); resize(); invalidate(); } catch (e) { console.warn('[Gulo] Walk not ready', e); walk = null; }
   }
   status.classList.add('hidden');
   if (data.walk !== false) { walkData = data; $('btnWalk').classList.remove('hidden'); }
@@ -325,9 +332,9 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=19')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=21')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
-    walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
+    walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible, exposure: viewExp };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();
     $('walkLabel').textContent = 'Walk';
   } catch (e) { console.warn('[Gulo] Walk failed', e); $('walkLabel').textContent = 'No internet. Tap again'; }
