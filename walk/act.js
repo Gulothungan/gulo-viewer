@@ -30,7 +30,7 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
   const lamps = A.lights.map((b) => new THREE.Box3(new THREE.Vector3(...b.min), new THREE.Vector3(...b.max)));
   // ---------- what each thing does
   const KIND = {
-    tv: { name: 'TV', far: 5, text: () => (tv.on ? 'Turn off' : 'Turn on'), use: () => tv.set(!tv.on) },
+    tv: { name: 'TV', far: 6.2, text: () => (tv.on ? 'Turn off' : 'Turn on'), use: () => tv.set(!tv.on) },
     fan: { name: 'Fan', far: 4, text: () => (parts.fan.to ? 'Turn off' : 'Turn on'), use: () => { parts.fan.to = parts.fan.to ? 0 : 1; } },
     door: { name: 'Door', far: 2.6, text: () => (parts.door.to ? 'Close' : 'Open'), use: () => { parts.door.to = parts.door.to ? 0 : 1; } },
     window: { name: 'Glass door', far: 3, text: () => (parts.window.to ? 'Close' : 'Open'), use: () => { parts.window.to = parts.window.to ? 0 : 1; } },

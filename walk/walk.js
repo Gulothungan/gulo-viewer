@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createLens, createBody, createSteps } from './bodycam.js?v=6';
-import { createActs } from './act.js?v=2';
+import { createActs } from './act.js?v=3';
 
 const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
