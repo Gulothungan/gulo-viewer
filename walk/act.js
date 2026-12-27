@@ -51,7 +51,7 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
       if (i >= 0 && im?.complete && im.naturalWidth) { const s = Math.max(768 / im.naturalWidth, 432 / im.naturalHeight); x.drawImage(im, 384 - im.naturalWidth * s / 2, 216 - im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s); } else { x.fillStyle = '#ff8a2a'; x.font = '800 92px system-ui, sans-serif'; x.fillText('GULO', 384, 226); x.fillStyle = '#fff'; x.font = '500 28px system-ui, sans-serif'; x.fillText('3D VIEWER', 384, 274); }
       map.needsUpdate = true;
     };
-    return { on: false, dim(n) { on.color.setScalar(1.15 * (1 - .55 * n)); }, set(s) { this.on = s; lit.tv = s ? 1.1 : 0; lit.set(lit.k); t = 0; shown = -2; if (s && !pics.length) for (const u of A.tv) { const im = new Image(); im.src = u; pics.push(im); } m.material = s ? on : off; if (s) this.tick(0); wake(); },
+    return { on: false, map, dim(n) { on.color.setScalar(1.15 * (1 - .55 * n)); }, set(s) { this.on = s; lit.tv = s ? 1.1 : 0; lit.set(lit.k); t = 0; shown = -2; if (s && !pics.length) for (const u of A.tv) { const im = new Image(); im.src = u; pics.push(im); } m.material = s ? on : off; if (s) this.tick(0); wake(); },
       tick(dt) { if (!this.on) return; t += dt; const i = t < 1.8 ? -1 : Math.floor((t - 1.8) / 4) % pics.length; if (i !== shown) { shown = i; draw(i); wake(); } } };
   })();
 
@@ -130,6 +130,7 @@ export function createActs({ scene, model, data, camera, bvh, base, feet, wake }
 
   return {
     lit, tv, round: () => Object.entries(A.move).map(([k, t]) => [parts[k].g.position.x, parts[k].g.position.z, t.r]),
+    warm(renderer, on) { rim(on ? Object.keys(A.move)[0] : null); if (on) { tv.set(true); renderer.initTexture(tv.map); renderer.initTexture(st); tv.set(false); } },
     parts, use, paint, rotate, get target() { return target; }, get held() { return held; }, free,
     start() { go.addEventListener('click', use); alt.addEventListener('click', rotate); window.addEventListener('keydown', key); dot.classList.remove('hidden'); },
     stop() { if (lit.n !== lit.nto || lit.k !== lit.to) { lit.n = lit.nto; lit.k = lit.to; lit.set(lit.k); tv.dim(lit.n); } held = target = null; show(); shut(); go.removeEventListener('click', use); alt.removeEventListener('click', rotate); window.removeEventListener('keydown', key); dot.classList.add('hidden'); },

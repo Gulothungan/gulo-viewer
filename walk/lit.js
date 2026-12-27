@@ -25,6 +25,7 @@ export async function lightRoom(model, base, lit, renderer, scene) {
 
   const shared = { litMin: { value: new THREE.Vector3(...lit.box[0]) }, litMax: { value: new THREE.Vector3(...lit.box[1]) }, litEye: { value: new THREE.Vector3(...lit.eye) }, litLamp: { value: new THREE.Vector3(...lit.lamp) }, litLobby: { value: new THREE.Vector3(...lit.lamp) }, litGarden: { value: new THREE.Vector3() }, litDay: { value: new THREE.Vector3(1, 1, 1) }, litLow: { value: new THREE.Vector3() }, litHigh: { value: new THREE.Vector3() }, litGrass: { value: new THREE.Vector3() }, litTv: { value: new THREE.Vector4(...(lit.tv || [0, 0, 0]), 0) } }, glow = [], shiny = [];
   const patch = (m, kind) => {
+    const dull = kind !== 'E' && m.roughness > .72 && m.metalness < .1;      // walls, cloth: no mirror picture needed, most of the screen gets cheaper
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, shared);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 litAt;').replace('#include <project_vertex>', '#include <project_vertex>\nlitAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
@@ -40,14 +41,14 @@ export async function lightRoom(model, base, lit, renderer, scene) {
             vec3 v = inverseTransformDirection(-geometryViewDir, viewMatrix), n = inverseTransformDirection(geometryNormal, viewMatrix), r = normalize(mix(reflect(v, n), n, material.roughness * material.roughness));
             vec3 at = clamp(litAt, litMin + .01, litMax - .01), k = max((litMax - at) / r, (litMin - at) / r); r = at + r * min(min(k.x, k.y), k.z) - litEye;   // reflections stay where the walls are
             float shade = smoothstep(.0, .16, dot(litHere, vec3(.3, .6, .1))); ${kind === 'E' ? 'shade = 1.;' : 'shade = mix(shade, 1., metalness * .75);'}
-            vec3 far = textureCubeUV(envMap, normalize(r), material.roughness).rgb;
+            vec3 far = ${dull ? 'litHere * .8' : 'textureCubeUV(envMap, normalize(r), material.roughness).rgb'};
             if (litAt.z > litMax.z + .15) { vec3 u = reflect(v, n); far = mix(litGrass, mix(litLow, litHigh, clamp(u.y, 0., 1.)), smoothstep(-.12, .12, u.y)) * (1. - material.roughness * .85); }      // in the garden: grass and sky
             radiance += far * shade;
           }
           #endif`);
       if (kind === 'E') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (opacity < 1.) { float fr = .04 + .96 * pow(1. - abs(dot(normal, geometryViewDir)), 5.); gl_FragColor = vec4(radiance, clamp(fr, .03, .8)); }');
     };
-    m.customProgramCacheKey = () => 'lit' + kind;
+    m.customProgramCacheKey = () => 'lit' + kind + dull;
   };
   model.traverse((o) => {
     if (!o.isMesh) return;
@@ -61,7 +62,15 @@ export async function lightRoom(model, base, lit, renderer, scene) {
     m.vertexColors = kind === 'V'; patch(m, kind); m.needsUpdate = true;
   });
 
-  const far = new THREE.Group(), dusk = { value: 0 }, sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { dusk, low: { value: three(night.low) }, high: { value: three(night.high) } },
+  // plants in the garden and in the room apart, so those behind you are not drawn
+  const green = []; model.traverse((o) => { if (o.isMesh && o.material.vertexColors && !o.userData.act && !o.parent.userData.act) green.push(o); });
+  for (const o of green) {
+    const g = o.geometry, p = g.attributes.position, ix = g.index.array, L = [[], []]; for (let i = 0; i < ix.length; i += 3) L[p.getZ(ix[i]) > .1 ? 1 : 0].push(ix[i], ix[i + 1], ix[i + 2]);
+    if (!L[0].length || !L[1].length) continue;
+    L.forEach((l, k) => { const n = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3(); for (const [a, c] of Object.entries(g.attributes)) n.setAttribute(a, c); n.setIndex(new THREE.BufferAttribute(new ix.constructor(l), 1)); for (const i of l) b.expandByPoint(v.fromBufferAttribute(p, i)); n.boundingBox = b; n.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); if (k) { const m = o.clone(); m.geometry = n; o.parent.add(m); } else o.geometry = n; });
+  }
+
+  const far = new THREE.Group(), dusk = { value: 0 }, sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { dusk, low: { value: three(night.low) }, high: { value: three(night.high) } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 d; uniform float dusk; uniform vec3 low, high;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -73,7 +82,8 @@ export async function lightRoom(model, base, lit, renderer, scene) {
           c = mix(c, k, dusk);
         }
         gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
-  sky.frustumCulled = false; sky.renderOrder = -10; far.add(sky);
+  sky.frustumCulled = false; sky.renderOrder = 50;      // last, only where nothing covers it
+  far.add(sky);
   if (trees) {                                             // the trees behind the garden wall: one curved picture
     const t = lit.trees, n = 48, V = [], U = [], I = [];
     for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; for (const [e, v] of [[t.low, 0], [t.high, 1]]) { V.push(t.at[0] + Math.cos(a) * t.r, t.at[1] + Math.tan(e * Math.PI / 180) * t.r, t.at[2] + Math.sin(a) * t.r); U.push(i / n, v); } if (i < n) { const k = i * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }

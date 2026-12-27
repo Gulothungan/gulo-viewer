@@ -2,8 +2,8 @@
 // Left thumb = joystick, any other drag = look. Computer: W A S D / arrow keys + mouse drag.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { createLens, createBody, createSteps } from './bodycam.js?v=8';
-import { createActs } from './act.js?v=4';
+import { createLens, createBody, createSteps } from './bodycam.js?v=10';
+import { createActs } from './act.js?v=5';
 import { createMap } from './map.js?v=1';
 
 const EYE = 1.6, R = 0.22, STEP = 0.3, WALK = 1.25, RUN = 2.1;      // metres, metres per second
@@ -76,7 +76,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   const keys = new Set(), stick = { id: null, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
   let yaw = 0, pitch = 0, fall = 0, eyeY = 0, stride = 0, speed = 0, vx = 0, vz = 0, slow = 0, ratio = 0;
   const lens = createLens(renderer, phone, !!data.lit), body = createBody(still), steps = createSteps(), rate = { yaw: 0, pitch: 0 }, head = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
-  const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, rest = false, seenYaw = 0, seenPitch = 0;
+  const btnCam = document.getElementById('walkCam'), btnSnd = document.getElementById('walkSnd'); let cam = true, lastDt = 0.016, idle = 0, calm = 1, rest = false, beat = 0, seenYaw = 0, seenPitch = 0;
   const api = { on: false, feet, step, render, steps, lens, enter, exit, fit, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 
   const acts = data.acts ? createActs({ scene, model, data, camera, bvh, base: w.start?.[1] ?? base, feet, wake: () => { idle = 0; } }) : null, bright = renderer.toneMappingExposure; api.acts = acts;
@@ -152,7 +152,7 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
     }
     if (acts) {                                          // eyes: the garden is much brighter than the room
       acts.step(dt); const z = renderer.toneMappingExposure, t = tone(acts.lit.nto); if (Math.abs(t - z) > 0.004) { renderer.toneMappingExposure += (t - z) * (1 - Math.exp(-dt * 2.2)); idle = 0; }
-      map.step(feet.x, feet.z, yaw);
+      if (++beat % 5 === 0) map.step(feet.x, feet.z, yaw);
     }
     lastDt = dt; world.children[0].position.copy(camera.position);
     // standing still: the movement fades out and drawing stops, so the phone stays cool
@@ -194,11 +194,19 @@ export function createWalk({ scene, camera, canvas, model, bounds, renderer, dat
   ];
 
   function enter() {
-    api.on = true; ratio = renderer.getPixelRatio(); const sharp = Math.min(window.devicePixelRatio || 1, 2); if (sharp > ratio) { renderer.setPixelRatio(sharp); renderer.setSize(window.innerWidth, window.innerHeight, false); } slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; vx = vz = fall = 0;
+    api.on = true; ratio = renderer.getPixelRatio(); slow = 0; feet.fromArray(start); feet.y = drop(feet.x, start[1] + 1, feet.z)?.point.y ?? base; eyeY = feet.y; yaw = w.yaw ?? 0; pitch = 0; vx = vz = fall = 0;
     scene.add(world); ui.classList.remove('hidden'); hint.classList.remove('gone'); document.body.classList.add('isWalk'); document.activeElement?.blur?.();
     hint.textContent = document.body.classList.contains('mode-mobile') ? acts ? 'Left thumb: walk. Drag: look. Point the dot at the TV, door, wall or chairs.' : 'Left thumb: walk. Drag anywhere else: look around.' : acts ? 'W A S D: walk. Drag: look. Point the dot at things, press E.' : 'W A S D: walk. Shift: faster. Drag: look around.';
     EV.forEach(([t, n, f]) => t.addEventListener(n, f)); setCam(cam); steps.start(); acts?.start(); setTimeout(() => hint.classList.add('gone'), 7000);
   }
+  function warm() {                                      // one hidden picture: shaders, textures and buffers are ready before the first step
+    const p = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, z = renderer.toneMappingExposure, hid = [];
+    model.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; hid.push(o); } });
+    camera.position.set(start[0], start[1] + EYE, start[2]); camera.rotation.set(0, w.yaw ?? 0, 0, 'YXZ'); fit(); acts?.warm(renderer, true);
+    lens.render(scene, camera, 0.016, rate, true); lens.render(scene, camera, 0.016, rate, false);
+    acts?.warm(renderer, false); for (const o of hid) o.frustumCulled = true; camera.position.copy(p); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); renderer.toneMappingExposure = z;
+  }
+  api.warm = warm;
   function exit() {
     if (!api.on) return;
     api.on = false; EV.forEach(([t, n, f]) => t.removeEventListener(n, f)); keys.clear(); letGo(); look.id = null; steps.stop(); acts?.stop(); renderer.toneMappingExposure = bright * (acts?.lit.nto ? 1.5 : 1); lens.free(); renderer.setRenderTarget(null);

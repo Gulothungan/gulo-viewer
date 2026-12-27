@@ -15,10 +15,11 @@ const base = `${id === 'hall' ? '' : '../'}m/${id}/`;
 
 // ---------- Renderer / scene ----------
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 // Phones: cap the pixel ratio lower (fill-rate is the main cause of lag/heat on mobile GPUs)
 const COARSE = window.matchMedia('(pointer: coarse)').matches;
-const BASE_PR = Math.min(window.devicePixelRatio || 1, COARSE ? 1.5 : 2);
+const FINE = COARSE && window.devicePixelRatio >= 1.8;      // dense phone screens: more pixels instead of smoothing every pixel twice
+const BASE_PR = Math.min(window.devicePixelRatio || 1, FINE ? 1.8 : COARSE ? 1.5 : 2);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !FINE, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(BASE_PR);
 // Render on demand: only draw when something changed (no constant 60 fps drain)
 let dirty = true;
@@ -205,7 +206,7 @@ async function load() {
   if (!gltf) { status.textContent = 'Could not load the model.'; return; }
   model = gltf.scene;
   let litSky = null;
-  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = (await (await import('./lit.js?v=5')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
+  if (data.lit) { status.textContent = 'Lighting the room…'; litSky = (await (await import('./lit.js?v=6')).lightRoom(model, base, data.lit, renderer, scene)).sky; sun.visible = false; grid.visible = false; }
   scene.add(model);
   bounds.setFromObject(model);
   radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.01);
@@ -228,6 +229,10 @@ async function load() {
   resize();
   if (views.length) { goTo(views[0], false); setActive(0); $('viewLabel').textContent = views[0].name || 'View 1'; }
   else goTo(defaultView(), false);
+  if (data.lit) {                                          // everything walk mode needs is made ready now, so nothing stops when the visitor taps Walk
+    status.textContent = 'Opening the doors…'; await new Promise((r) => setTimeout(r, 30));
+    try { walk = (await import('./walk.js?v=18')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data, onExit: leaveWalk }); walk.warm(); resize(); invalidate(); } catch (e) { console.warn('[Gulo] Walk not ready', e); walk = null; }
+  }
   status.classList.add('hidden');
   if (data.walk !== false) { walkData = data; $('btnWalk').classList.remove('hidden'); }
   invalidate();
@@ -294,7 +299,7 @@ $('btnWalk').addEventListener('click', async () => {
   if (walk?.on || !model) return;
   $('walkLabel').textContent = 'Opening…';
   try {
-    if (!walk) walk = (await import('./walk.js?v=16')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
+    if (!walk) walk = (await import('./walk.js?v=18')).createWalk({ scene, camera: persp, canvas, model, bounds, renderer, data: walkData, onExit: leaveWalk });
     if (measure.on) $('btnMeasure').click();
     walkBack = { position: camera.position.toArray(), target: controls.target.toArray(), fov: baseFov, ortho: camera === ortho, grid: grid.visible };
     tween = null; useCamera(false); controls.enabled = false; grid.visible = false; walk.enter();

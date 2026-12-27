@@ -8,8 +8,8 @@ const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.x
 
 export function createLens(renderer, phone, hdr) {
   // Phones first: the picture starts at a size every phone can draw, grows while frames come on time, and shrinks for good when they come late.
-  const size = new THREE.Vector2(), PIXELS = phone ? [430e3, 640e3, 950e3, 1300e3, 1700e3] : [1e6, 1.6e6, 2.6e6, 3.6e6], KEY = 'guloWalkSize', today = Math.floor(Date.now() / 864e5);
-  let top = PIXELS.length - 1, rt = null, wait = 0, sum = 0, n = 0, slow = 0, good = 0, light = 1;
+  const size = new THREE.Vector2(), PIXELS = phone ? [430e3, 640e3, 820e3, 1050e3, 1300e3] : [1e6, 1.6e6, 2.6e6, 3.6e6], KEY = 'guloWalkSize2', today = Math.floor(Date.now() / 864e5);
+  let top = PIXELS.length - 1, moving = null, full = null, last = null, before = 0, fixed = false, wait = 0, sum = 0, n = 0, slow = 0, good = 0, light = 1;
   try { const [s, day] = (localStorage.getItem(KEY) || '').split(':').map(Number); if (day === today) top = Math.min(top, s); } catch { /* private window */ }
   let level = Math.min(2, top);
   const scene = new THREE.Scene(), quad = new THREE.Mesh(QUAD); quad.frustumCulled = false; scene.add(quad);
@@ -34,31 +34,34 @@ export function createLens(renderer, phone, hdr) {
       }`,
   });
   return {
-    get level() { return level; }, get light() { return light; }, get size() { return rt ? [rt.width, rt.height] : null; },
+    get level() { return level; }, get light() { return light; }, get size() { return last ? [last.width, last.height] : null; },
     fov(w, h) { return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(h > w ? TALL : HALF) * h / Math.hypot(w, h))); },
     reset() { wait = 30; sum = n = slow = good = 0; },
     late(dt) {                                             // real time between frames, looked at 24 at a time
-      if (wait-- > 0 || dt > .25) return false;
-      sum += dt; if (dt > .024) slow++; if (++n < 24) return false;
-      const mean = sum / n, late = slow > 13; sum = n = slow = 0;      // one hiccup is not a slow phone
+      if (fixed || wait-- > 0 || dt > .25) return false;
+      sum += dt; if (dt > .0205) slow++; if (++n < 24) return false;
+      const mean = sum / n, late = slow > 9; sum = n = slow = 0;      // one hiccup is not a slow phone
       if (late) {
-        good = 0; wait = 12; if (!level) return true;      // still late at the smallest size: the lens has to go
+        good = 0; wait = 12; if (before && mean > before * .93) { fixed = true; level++; try { localStorage.removeItem(KEY); } catch { /* private window */ } return false; }      // smaller did not help: the picture size is not what is slow (or the phone is set to 30 a second), so keep the good size
+        if (!level) return true;      // still late at the smallest size: the lens has to go
+        before = mean;
         top = --level; try { localStorage.setItem(KEY, top + ':' + today); } catch { /* private window */ } return false;
       }
-      if (mean < .0185 && level < top && ++good > 2) { good = 0; level++; wait = 12; }
+      if (mean < .0178 && level < top && ++good > 4) { good = 0; level++; wait = 12; }
       return false;
     },
     render(world, camera, dt, rate, rest) {             // rest: standing still, one last picture with everything the screen can show
-      renderer.getDrawingBufferSize(size); const k = Math.min(1.2, Math.sqrt((rest ? PIXELS[PIXELS.length - 1] : PIXELS[level]) / (size.x * size.y))), w = Math.round(size.x * k), h = Math.round(size.y * k);
-      if (!rt || rt.width !== w || rt.height !== h || rt.samples !== (rest || !phone ? 4 : 2)) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { samples: rest || !phone ? 4 : 2 }); wait = Math.max(wait, 6); if (hdr) { rt.texture.type = THREE.HalfFloatType; rt.texture.format = THREE.RGBFormat; rt.texture.internalFormat = 'R11F_G11F_B10F'; } else rt.texture.colorSpace = THREE.SRGBColorSpace; }
+      renderer.getDrawingBufferSize(size); const k = Math.min(1.2, Math.sqrt((rest ? phone ? 1.6e6 : 3.6e6 : PIXELS[level]) / (size.x * size.y))), w = Math.round(size.x * k), h = Math.round(size.y * k);
+      let rt = rest ? full : moving;                       // two pictures kept side by side: changing between walking and standing costs nothing
+      if (!rt || rt.width !== w || rt.height !== h || rt.samples !== (phone ? 2 : 4)) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(w, h, { samples: phone ? 2 : 4 }); wait = Math.max(wait, 6); if (rest) full = rt; else moving = rt; if (hdr) { rt.texture.type = THREE.HalfFloatType; rt.texture.format = THREE.RGBFormat; rt.texture.internalFormat = 'R11F_G11F_B10F'; } else rt.texture.colorSpace = THREE.SRGBColorSpace; }
       const c = THREE.MathUtils.clamp;
       renderer.setRenderTarget(rt); renderer.render(world, camera); renderer.setRenderTarget(null);
-      U.t.value = rt.texture; U.px.value.set(1 / w, 1 / h); U.aspect.value = size.x / size.y; U.time.value = (U.time.value + dt) % 10; U.light.value = light;
+      last = rt; U.t.value = rt.texture; U.px.value.set(1 / w, 1 / h); U.aspect.value = size.x / size.y; U.time.value = (U.time.value + dt) % 10; U.light.value = light;
       U.lag.value.x += (c(rate.yaw * .012, -.03, .03) - U.lag.value.x) * Math.min(1, dt * 8); U.lag.value.y += (c(-rate.pitch * .012, -.03, .03) - U.lag.value.y) * Math.min(1, dt * 8);
       renderer.render(scene, CAM);
     },
     eye(dark, dt) { light += ((dark ? 1.15 : 1) - light) * (1 - Math.exp(-dt * 1.8)); },      // eyes getting used to the shade under a roof
-    free() { rt?.dispose(); rt = null; },
+    free() { moving?.dispose(); full?.dispose(); moving = full = null; },
   };
 }
 
