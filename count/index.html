@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ta"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gulo எண்ணும் camera</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0f2b26">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f2b26'/><path d='M7 12V7h5M20 7h5v5M25 20v5h-5M12 25H7v-5' fill='none' stroke='%23ffd23f' stroke-width='3'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f2b26;--ink2:#1c443c;--sun:#ffd23f;--paper:#f6f4ea;--soft:#b9d0c8;color-scheme:dark}
+[hidden]{display:none!important}*{box-sizing:border-box;min-width:0}::selection{background:var(--sun);color:var(--ink)}
+html,body{height:100%}body{margin:0;background:var(--ink);color:var(--paper);font:400 16px/1.45 'Anek Tamil','Noto Sans Tamil',sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;gap:14px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+#now{font-size:60px;font-weight:800;line-height:1;color:var(--sun);font-variant-numeric:tabular-nums;min-width:.7em}
+#what{font-weight:600;font-size:18px;line-height:1.25}#sub{color:var(--soft);font-size:15px}
+#sub b{color:var(--paper);font-weight:600;font-variant-numeric:tabular-nums}#spd{margin-left:auto;text-align:right;color:var(--soft);font-size:14px;line-height:1.3;white-space:nowrap}
+main{position:relative;background:#061512;overflow:hidden}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#msg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:#061512}
+#msg p{margin:0;max-width:34ch;font-size:17px;text-wrap:balance}#msg[hidden]{display:none}
+#tip{position:absolute;left:12px;right:12px;bottom:12px;margin:0;padding:10px 14px;border-radius:10px;background:var(--ink);font-size:15px}#tip[hidden]{display:none}
+progress{width:220px;height:8px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--ink2)}progress::-webkit-progress-bar{background:var(--ink2)}progress::-webkit-progress-value{background:var(--sun)}progress::-moz-progress-bar{background:var(--sun)}
+footer{padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button,.b{font:600 16px/1.2 inherit;font-family:inherit;min-height:48px;border:0;border-radius:10px;background:var(--ink2);color:var(--paper);display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 8px;cursor:pointer;text-align:center}
+button:hover,.b:hover{background:#27584e}button:active,.b:active{background:#32695d}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],.go{background:var(--sun);color:var(--ink)}button[aria-pressed=true]:hover,.go:hover{background:#ffdf70}
+:focus-visible,.b:focus-within{outline:3px solid var(--paper);outline-offset:2px}.b input{position:absolute;opacity:0;width:1px;height:1px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.go{padding:12px 28px;font-size:18px}
+@media(orientation:landscape) and (max-height:520px){body{grid-template:auto 1fr/minmax(0,1fr) 300px}header{grid-area:1/2;flex-wrap:wrap}main{grid-area:1/1/3/2}footer{grid-area:2/2;align-content:end}.modes{flex-wrap:wrap}.modes>*{flex:1 1 40%}}
+</style></head><body>
+<header><div id="now" aria-live="off">0</div><div><div id="what">ஆட்கள்</div><div id="sub">மொத்தம் <b id="tot">0</b> · உச்சம் <b id="max">0</b></div></div><div id="spd"></div></header>
+<main><video id="v" playsinline muted loop></video><canvas id="c"></canvas><p id="tip" hidden></p>
+<div id="msg"><p id="mt">Camera-வில் தெரியும் ஆட்களை எண்ணும். Video உங்க phone-ஐ விட்டு வெளியே போகாது.</p><progress id="pg" max="100" value="0" aria-label="AI இறங்குகிறது" hidden></progress><button class="go" id="go">Camera தொடங்கு</button></div></main>
+<footer><div class="row modes" role="group" aria-label="எதை எண்ணணும்"><button data-m="p" aria-pressed="true">ஆட்கள்</button><button data-m="v" aria-pressed="false">வாகனம்</button><button data-m="a" aria-pressed="false">எல்லாம்</button><button data-m="n" aria-pressed="false">தேங்காய்</button></div>
+<div class="row"><button id="shot" disabled><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo</button><button id="zero"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg>0 ஆக்கு</button><label class="b"><svg viewBox="0 0 24 24"><path d="M3 6h12v12H3zM15 10l6-3v10l-6-3"/></svg>Video file<input type="file" id="file" accept="video/*"></label></div></footer>
+<script>
+{
+const $=i=>document.getElementById(i),v=$('v'),c=$('c'),g=c.getContext('2d'),N='person,bicycle,car,motorcycle,airplane,bus,train,truck,boat,traffic light,fire hydrant,stop sign,parking meter,bench,bird,cat,dog,horse,sheep,cow,elephant,bear,zebra,giraffe,backpack,umbrella,handbag,tie,suitcase,frisbee,skis,snowboard,sports ball,kite,baseball bat,baseball glove,skateboard,surfboard,tennis racket,bottle,wine glass,cup,fork,knife,spoon,bowl,banana,apple,sandwich,orange,broccoli,carrot,hot dog,pizza,donut,cake,chair,couch,potted plant,bed,dining table,toilet,tv,laptop,mouse,remote,keyboard,cell phone,microwave,oven,toaster,sink,refrigerator,book,clock,vase,scissors,teddy bear,hair drier,toothbrush'.split(',');
+const M={p:['ஆட்கள்',new Set([0])],v:['வாகனம்',new Set([1,2,3,5,7])],a:['பொருட்கள்',null],n:['Photo எடுத்தது',new Set()]};
+let mode='p',tr=[],tot=0,max=0,shots=0,ready=false,busy=false,live=false,W,stream,fps=0,last=0,url;
+const say=(t,b)=>{$('msg').hidden=false;$('mt').textContent=t;$('go').hidden=!b;if(b)$('go').textContent=b};
+const show=n=>{$('now').textContent=n;$('tot').textContent=tot;$('max').textContent=max};
+function zero(){tr=[];tot=max=0;if(mode==='n')shots=0;show(0);g.clearRect(0,0,c.width,c.height)}
+function load(){if(W)return;W=new Worker('worker.js',{type:'module'});$('pg').hidden=false;W.onerror=()=>{W=null;$('pg').hidden=true;say('AI தொடங்கவில்லை. Chrome புதிய version-ல் திறந்து பாருங்க.','மறுபடி முயற்சி')};W.onmessage=({data:d})=>{
+  if(d.t==='load'){$('pg').value=d.p;if(!ready&&live)$('mt').textContent=d.p<100?`AI இறங்குகிறது, முதல் முறை மட்டும்: ${d.p}%`:'AI தயாராகிறது, சில விநாடிகள்'}
+  if(d.t==='fail'){W=null;$('pg').hidden=true;say('AI இறங்கவில்லை. Internet பார்த்துவிட்டு மறுபடி முயற்சி செய்யுங்க.','மறுபடி முயற்சி')}
+  if(d.t==='ready'){ready=true;$('pg').hidden=true;$('spd').dataset.k=d.kind;if(live)$('msg').hidden=true;tick()}
+  if(d.t==='res'){busy=false;const n=performance.now();fps=fps*.8+.2*1000/(n-last);last=n;$('spd').textContent=`${fps<10?fps.toFixed(1):Math.round(fps)} /s`;if(d.err)$('spd').textContent='AI பிழை';if(mode!=='n')take(d.out.filter(o=>!M[mode][1]||M[mode][1].has(o.c)));setTimeout(tick,0)}};
+  W.postMessage({t:'init'})}
+async function tick(){if(!ready||!live||busy||mode==='n'||document.hidden||v.readyState<2)return;busy=true;if(!last)last=performance.now();try{const k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),b=await createImageBitmap(v,{resizeWidth:Math.round(v.videoWidth*k),resizeHeight:Math.round(v.videoHeight*k)});W.postMessage({t:'run',bmp:b,min:.35},[b])}catch(e){busy=false}}
+setInterval(tick,400);
+const iou=(a,b)=>{const x=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),y=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),i=x*y;return i/(a.w*a.h+b.w*b.h-i)};
+function take(D){   // one track per thing: best overlap first, then nearest of similar size
+  const P=[],now=performance.now();tr.forEach((t,i)=>{const q={...t,x:t.x+t.vx,y:t.y+t.vy};D.forEach((d,j)=>{if(d.c!==t.c)return;const o=iou(q,d),r=Math.hypot(q.x+q.w/2-d.x-d.w/2,q.y+q.h/2-d.y-d.h/2)/Math.max(d.w,d.h),z=d.h/t.h;if(o>.2||(r<.6&&z>.6&&z<1.7))P.push([o+1-Math.min(1,r),i,j])})});
+  P.sort((a,b)=>b[0]-a[0]);const ui=new Set,uj=new Set;for(const[,i,j]of P){if(ui.has(i)||uj.has(j))continue;ui.add(i);uj.add(j);const t=tr[i],d=D[j];t.vx=.5*t.vx+.5*(d.x-t.x);t.vy=.5*t.vy+.5*(d.y-t.y);Object.assign(t,d,{seen:now,hit:t.hit+1});if(!t.id&&t.hit>2&&now-t.born>450)t.id=++tot}
+  D.forEach((d,j)=>{if(!uj.has(j)&&d.s>.45)tr.push({...d,vx:0,vy:0,hit:1,seen:now,born:now})});tr=tr.filter(t=>t.seen===now||(now-t.seen<1500&&t.hit>2));
+  max=Math.max(max,D.length);show(D.length);draw(g,c,tr.filter(t=>t.seen===now))}
+function draw(g,c,L){c.width=v.videoWidth;c.height=v.videoHeight;const u=c.width/(Math.min(v.clientWidth,v.clientHeight*c.width/c.height)||c.width);g.font=`600 ${14*u}px 'Anek Tamil',sans-serif`;g.textBaseline='middle';
+  for(const t of L){const x=t.x*c.width,y=t.y*c.height,w=t.w*c.width,h=t.h*c.height,s=(mode==='a'||mode==='v'?N[t.c]+' ':'')+(t.id||'');g.lineWidth=5*u;g.strokeStyle='#0f2b26';g.strokeRect(x,y,w,h);g.lineWidth=2.5*u;g.strokeStyle='#ffd23f';g.strokeRect(x,y,w,h);if(s){const q=g.measureText(s).width+10*u,yy=Math.max(0,y-20*u);g.fillStyle='#ffd23f';g.fillRect(x,yy,q,20*u);g.fillStyle='#0f2b26';g.fillText(s,x+5*u,yy+11*u)}}}
+function began(){live=true;zero();$('shot').disabled=false;if(ready)$('msg').hidden=true;else{say('AI இறங்குகிறது, முதல் முறை மட்டும்');$('pg').hidden=false}load();tick()}
+async function cam(){if(!navigator.mediaDevices){say('இந்த browser camera-வைத் திறக்காது. Link-ஐ Chrome-ல் திறங்க.','மறுபடி முயற்சி');return}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});v.srcObject=stream;await v.play();began();navigator.wakeLock?.request('screen').catch(()=>{})}
+  catch(e){say(e.name==='NotAllowedError'?'Camera அனுமதி இல்லை. Address bar பக்கத்தில் உள்ள அமைப்பில் Camera-வை Allow செய்யுங்க.':e.name==='NotFoundError'?'Camera கிடைக்கவில்லை. கீழே Video file தேர்ந்தெடுக்கலாம்.':'Camera திறக்கவில்லை. வேறு app camera-வைப் பயன்படுத்துதா என்று பாருங்க.','மறுபடி முயற்சி')}}
+async function film(u){stream?.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;v.src=u;try{await v.play();began()}catch(e){say('இந்த video திறக்கவில்லை. MP4 video தேர்ந்தெடுங்க.','Camera தொடங்கு')}}
+$('go').onclick=cam;$('zero').onclick=zero;
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(url)URL.revokeObjectURL(url);film(url=URL.createObjectURL(f));e.target.value=''};
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('what').textContent=M[mode][0];const n=mode==='n';$('sub').style.visibility=n?'hidden':'';$('tip').hidden=!n;if(n)$('tip').textContent='தேங்காய் எண்ண AI இன்னும் கற்கவில்லை. குலையைப் பல பக்கமிருந்து Photo எடுங்க; அதை வைத்துப் பழக்கலாம்.';$('spd').textContent='';zero();if(n)show(shots);tick()});
+$('shot').onclick=()=>{if(!v.videoWidth)return;const k=document.createElement('canvas'),x=k.getContext('2d');k.width=v.videoWidth;k.height=v.videoHeight;x.drawImage(v,0,0);if(mode!=='n')x.drawImage(c,0,0,k.width,k.height);k.toBlob(b=>{const a=document.createElement('a'),d=new Date();a.href=URL.createObjectURL(b);a.download=(mode==='n'?'coconut_':'count_')+d.toTimeString().slice(0,8).replace(/:/g,'')+'_'+d.getMilliseconds()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);if(mode==='n')show(++shots)},'image/jpeg',.94)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(stream)v.play().catch(()=>{});tick()}});
+if(['localhost','127.0.0.1'].includes(location.hostname)){const t=new URLSearchParams(location.search).get('v');if(t)film(t)}   // PC test only
+}
+</script></body></html>
